@@ -292,15 +292,13 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
 
 async function main(): Promise<void> {
   console.log('Seeding permissions...');
-  await Promise.all(
-    ALL_PERMISSIONS.map((key) =>
-      prisma.permission.upsert({
-        where: { key },
-        update: {},
-        create: { key, category: key.split(':')[0] },
-      }),
-    ),
-  );
+  for (const key of ALL_PERMISSIONS) {
+    await prisma.permission.upsert({
+      where: { key },
+      update: {},
+      create: { key, category: key.split(':')[0] },
+    });
+  }
 
   console.log('Seeding system roles...');
   const roleIdByKey = new Map<string, string>();

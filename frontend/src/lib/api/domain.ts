@@ -122,6 +122,46 @@ export interface TrendPoint {
   value: number;
 }
 
+export interface StudentDashboardItem {
+  id: string;
+  title: string;
+  subject?: string;
+  dueAt?: string | null;
+  startsAt?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  publishedAt?: string | null;
+}
+
+export interface StudentDashboardOverview {
+  profile: {
+    studentNumber: string;
+    name: string;
+    status: string;
+    school: string;
+    academicYear: string | null;
+    className: string | null;
+    section: string | null;
+  };
+  attendance: {
+    total: number;
+    present: number;
+    absent: number;
+    late: number;
+    rate: number;
+  };
+  performance: {
+    gradedCount: number;
+    averagePercentage: number;
+  };
+  assignments: { upcoming: StudentDashboardItem[] };
+  exams: { upcoming: StudentDashboardItem[] };
+  announcements: StudentDashboardItem[];
+  events: StudentDashboardItem[];
+  inbox: { unreadMessages: number; unreadNotifications: number };
+  finance: { currency: string; outstandingMinor: number };
+}
+
 // --- New Domain Modules ---
 
 export interface Guardian {

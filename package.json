@@ -25,6 +25,7 @@
     "db:migrate": "pnpm --filter @sms/backend prisma:migrate",
     "db:deploy": "pnpm --filter @sms/backend prisma:deploy",
     "db:seed": "pnpm --filter @sms/backend prisma:seed",
+    "db:seed-student": "node scripts/seed-student.js",
     "db:studio": "pnpm --filter @sms/backend prisma:studio",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down"
