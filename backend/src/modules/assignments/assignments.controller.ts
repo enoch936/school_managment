@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -32,38 +23,26 @@ export class AssignmentsController {
   @Post()
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_MANAGE)
   @Audit('assignment.create', 'Assignment')
-  create(
-    @CurrentUser() user: AuthPrincipal,
-    @Body() dto: CreateAssignmentDto,
-  ) {
+  create(@CurrentUser() user: AuthPrincipal, @Body() dto: CreateAssignmentDto) {
     return this.assignmentsService.create(user, dto);
   }
 
   @Get()
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_READ)
-  findAll(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() query: AssignmentQueryDto,
-  ) {
+  findAll(@ActiveTenant() tenant: TenantContext, @Query() query: AssignmentQueryDto) {
     return this.assignmentsService.findAll(tenant.organizationId, query);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_READ)
-  findOne(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  findOne(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.assignmentsService.findOne(tenant.organizationId, id);
   }
 
   @Post(':id/publish')
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_MANAGE)
   @Audit('assignment.publish', 'Assignment')
-  publish(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  publish(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.assignmentsService.publish(tenant.organizationId, id);
   }
 

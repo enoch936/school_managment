@@ -15,7 +15,12 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { PERMISSIONS } from '../../common/constants/permissions';
 import { Audit } from '../audit/audit.decorator';
 import { GuardiansService } from './guardians.service';
-import { CreateGuardianDto, GuardianQueryDto, LinkStudentDto, UpdateGuardianDto } from './dto/guardian.dto';
+import {
+  CreateGuardianDto,
+  GuardianQueryDto,
+  LinkStudentDto,
+  UpdateGuardianDto,
+} from './dto/guardian.dto';
 
 @ApiTags('guardians')
 @ApiBearerAuth()
@@ -38,10 +43,7 @@ export class GuardiansController {
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.GUARDIAN_READ)
-  findOne(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  findOne(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.guardians.findOne(tenant.organizationId, id);
   }
 

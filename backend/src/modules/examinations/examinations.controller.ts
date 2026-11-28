@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -39,10 +30,7 @@ export class ExaminationsController {
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.EXAM_READ)
-  findOne(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  findOne(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.exams.findOne(tenant.organizationId, id);
   }
 
@@ -60,10 +48,7 @@ export class ExaminationsController {
   @Post(':id/publish')
   @RequirePermissions(PERMISSIONS.GRADE_PUBLISH)
   @Audit('exam.publish', 'Exam')
-  publish(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  publish(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.exams.publish(tenant.organizationId, id);
   }
 
@@ -80,10 +65,7 @@ export class ExaminationsController {
 
   @Get(':id/results')
   @RequirePermissions(PERMISSIONS.GRADE_READ)
-  getResults(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  getResults(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.exams.getResultsSummary(tenant.organizationId, id);
   }
 }

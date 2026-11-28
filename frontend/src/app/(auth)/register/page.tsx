@@ -79,7 +79,9 @@ export default function RegisterPage() {
               <Label htmlFor="firstName">First name</Label>
               <Input id="firstName" {...form.register('firstName')} />
               {form.formState.errors.firstName && (
-                <p className="text-sm text-destructive">{form.formState.errors.firstName.message}</p>
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.firstName.message}
+                </p>
               )}
             </div>
             <div className="space-y-2">
@@ -93,9 +95,15 @@ export default function RegisterPage() {
 
           <div className="space-y-2">
             <Label htmlFor="organizationName">Organization name</Label>
-            <Input id="organizationName" placeholder="Bright Future Academy" {...form.register('organizationName')} />
+            <Input
+              id="organizationName"
+              placeholder="Bright Future Academy"
+              {...form.register('organizationName')}
+            />
             {form.formState.errors.organizationName && (
-              <p className="text-sm text-destructive">{form.formState.errors.organizationName.message}</p>
+              <p className="text-sm text-destructive">
+                {form.formState.errors.organizationName.message}
+              </p>
             )}
           </div>
 
@@ -110,22 +118,36 @@ export default function RegisterPage() {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" autoComplete="new-password" {...form.register('password')} />
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                {...form.register('password')}
+              />
               {form.formState.errors.password && (
                 <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
               )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm</Label>
-              <Input id="confirmPassword" type="password" autoComplete="new-password" {...form.register('confirmPassword')} />
+              <Input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                {...form.register('confirmPassword')}
+              />
               {form.formState.errors.confirmPassword && (
-                <p className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.confirmPassword.message}
+                </p>
               )}
             </div>
           </div>
 
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {form.formState.isSubmitting && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            )}
             Create account
           </Button>
         </form>

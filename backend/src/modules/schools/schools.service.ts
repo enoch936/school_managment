@@ -58,7 +58,8 @@ export class SchoolsService {
 
     // Check SaaS subscription limits
     const subscription = await this.getOrCreateSubscription(organizationId);
-    if (subscription.status === 'SUSPENDED' || subscription.status === 'CANCELLED') {
+    const subscriptionStatus = subscription.status.toLowerCase();
+    if (['suspended', 'cancelled', 'canceled', 'expired'].includes(subscriptionStatus)) {
       throw new DomainException(
         'SUBSCRIPTION_INACTIVE',
         `Tenant subscription is currently ${subscription.status}. School creation is locked.`,
@@ -67,9 +68,21 @@ export class SchoolsService {
     }
 
     const defaultGradingBands = [
-      { grade: 'A', minPercentage: 90, maxPercentage: 100, gpaValue: 4.0, description: 'Excellent' },
+      {
+        grade: 'A',
+        minPercentage: 90,
+        maxPercentage: 100,
+        gpaValue: 4.0,
+        description: 'Excellent',
+      },
       { grade: 'B', minPercentage: 80, maxPercentage: 89, gpaValue: 3.0, description: 'Good' },
-      { grade: 'C', minPercentage: 70, maxPercentage: 79, gpaValue: 2.0, description: 'Satisfactory' },
+      {
+        grade: 'C',
+        minPercentage: 70,
+        maxPercentage: 79,
+        gpaValue: 2.0,
+        description: 'Satisfactory',
+      },
       { grade: 'D', minPercentage: 60, maxPercentage: 69, gpaValue: 1.0, description: 'Pass' },
       { grade: 'F', minPercentage: 0, maxPercentage: 59, gpaValue: 0.0, description: 'Fail' },
     ];
@@ -162,7 +175,8 @@ export class SchoolsService {
               lateGraceMinutes: 15,
               allowSelfCheckin: false,
             },
-            description: 'Enforces minimum required student attendance and daily/period tracking mode',
+            description:
+              'Enforces minimum required student attendance and daily/period tracking mode',
           },
           {
             schoolId: school.id,
@@ -176,7 +190,8 @@ export class SchoolsService {
               gracePeriodDays: 7,
               partialPaymentsAllowed: true,
             },
-            description: 'Standard tuition fee payment terms, invoicing cadence, and late fee penalties',
+            description:
+              'Standard tuition fee payment terms, invoicing cadence, and late fee penalties',
           },
           {
             schoolId: school.id,
@@ -673,7 +688,7 @@ export class SchoolsService {
         data: {
           organizationId,
           plan: 'GROWTH',
-          status: 'ACTIVE',
+          status: 'active',
           seatsAllowed: 100,
           studentLimit: 2500,
           campusLimit: 5,
@@ -749,11 +764,31 @@ export class SchoolsService {
   async listFeatureFlags(organizationId: string) {
     const defaultFlags = [
       { key: 'feature.transport', enabled: true, description: 'School bus fleet & route tracking' },
-      { key: 'feature.library', enabled: true, description: 'Book inventory, barcode checkout & fines' },
-      { key: 'feature.online_payments', enabled: true, description: 'CBE, Telebirr & Chapa payment gateway' },
-      { key: 'feature.biometric_attendance', enabled: false, description: 'Biometric card terminal sync' },
-      { key: 'feature.mfa_enforced', enabled: false, description: 'Mandatory TOTP 2FA for all staff roles' },
-      { key: 'feature.sms_broadcast', enabled: true, description: 'Twilio / Infobip SMS alert gateway' },
+      {
+        key: 'feature.library',
+        enabled: true,
+        description: 'Book inventory, barcode checkout & fines',
+      },
+      {
+        key: 'feature.online_payments',
+        enabled: true,
+        description: 'CBE, Telebirr & Chapa payment gateway',
+      },
+      {
+        key: 'feature.biometric_attendance',
+        enabled: false,
+        description: 'Biometric card terminal sync',
+      },
+      {
+        key: 'feature.mfa_enforced',
+        enabled: false,
+        description: 'Mandatory TOTP 2FA for all staff roles',
+      },
+      {
+        key: 'feature.sms_broadcast',
+        enabled: true,
+        description: 'Twilio / Infobip SMS alert gateway',
+      },
     ];
 
     const customFlags = await this.prisma.featureFlag.findMany({

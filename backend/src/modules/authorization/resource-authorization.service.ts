@@ -1,11 +1,7 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
+import { PERMISSIONS } from '../../common/constants/permissions';
 
 @Injectable()
 export class ResourceAuthorizationService {
@@ -114,7 +110,9 @@ export class ResourceAuthorizationService {
       });
 
       if (!relation) {
-        throw new ForbiddenException('Access denied: You are not registered as a guardian for this student');
+        throw new ForbiddenException(
+          'Access denied: You are not registered as a guardian for this student',
+        );
       }
     }
 
@@ -242,7 +240,9 @@ export class ResourceAuthorizationService {
 
     const isTeacher = roles.has('teacher') || roles.has('assistant_teacher');
     if (!isTeacher) {
-      throw new ForbiddenException('You do not have teaching permissions for this academic resource');
+      throw new ForbiddenException(
+        'You do not have teaching permissions for this academic resource',
+      );
     }
 
     const teacher = await this.prisma.teacher.findUnique({
@@ -286,12 +286,20 @@ export class ResourceAuthorizationService {
     yearIdOrDate: string | Date,
     schoolId: string,
   ): Promise<void> {
-    if (principal.isPlatformAdmin || principal.permissions.has('academics:override-closed-year')) {
+    if (
+      principal.isPlatformAdmin ||
+      principal.permissions.has(PERMISSIONS.ACADEMIC_YEAR_OVERRIDE)
+    ) {
       return;
     }
 
     let year = null;
-    if (yearIdOrDate instanceof Date || (typeof yearIdOrDate === 'string' && yearIdOrDate.includes('-') && !yearIdOrDate.includes(' '))) {
+    if (
+      yearIdOrDate instanceof Date ||
+      (typeof yearIdOrDate === 'string' &&
+        yearIdOrDate.includes('-') &&
+        !yearIdOrDate.includes(' '))
+    ) {
       const parsedDate = new Date(yearIdOrDate);
       if (!isNaN(parsedDate.getTime()) && yearIdOrDate.toString().length < 30) {
         year = await this.prisma.academicYear.findFirst({

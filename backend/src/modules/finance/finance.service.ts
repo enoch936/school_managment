@@ -78,10 +78,7 @@ export class FinanceService {
       throw new NotFoundException('Student', dto.studentId);
     }
 
-    const subtotalMinor = dto.items.reduce(
-      (sum, item) => sum + item.unitMinor * item.quantity,
-      0,
-    );
+    const subtotalMinor = dto.items.reduce((sum, item) => sum + item.unitMinor * item.quantity, 0);
     const discountMinor = dto.discountMinor ?? 0;
     const totalMinor = Math.max(0, subtotalMinor - discountMinor);
     const balanceMinor = totalMinor;
@@ -182,7 +179,11 @@ export class FinanceService {
     const invoice = await this.getInvoiceById(organizationId, dto.invoiceId);
 
     if (invoice.status === InvoiceStatus.PAID) {
-      throw new DomainException('ALREADY_PAID', 'This invoice is already fully paid', HttpStatus.BAD_REQUEST);
+      throw new DomainException(
+        'ALREADY_PAID',
+        'This invoice is already fully paid',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     if (dto.amountMinor > invoice.balanceMinor) {
@@ -221,8 +222,7 @@ export class FinanceService {
 
       const newBalanceMinor = invoice.balanceMinor - dto.amountMinor;
       const newPaidMinor = invoice.paidMinor + dto.amountMinor;
-      const newStatus =
-        newBalanceMinor === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
+      const newStatus = newBalanceMinor === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
 
       const updatedInvoice = await tx.invoice.update({
         where: { id: invoice.id },
@@ -276,9 +276,7 @@ export class FinanceService {
 
     const totalCollectedMinor = totalInvoicedMinor - totalOutstandingMinor;
     const collectionRate =
-      totalInvoicedMinor > 0
-        ? Math.round((totalCollectedMinor / totalInvoicedMinor) * 100)
-        : 0;
+      totalInvoicedMinor > 0 ? Math.round((totalCollectedMinor / totalInvoicedMinor) * 100) : 0;
 
     return {
       currency,

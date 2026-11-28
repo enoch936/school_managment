@@ -73,7 +73,8 @@ export class AssignmentsService {
 
     const where: Prisma.AssignmentWhereInput = {
       deletedAt: null,
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.classId ? { classId: query.classId } : {}),
       ...(query.subjectId ? { subjectId: query.subjectId } : {}),
       ...(query.teacherId ? { teacherId: query.teacherId } : {}),
@@ -201,7 +202,11 @@ export class AssignmentsService {
     const assignment = await this.findOne(organizationId, assignmentId);
 
     // Enforce teacher-class assignment validation
-    await this.resourceAuth.assertTeacherAssignment(principal, assignment.classId, assignment.subjectId);
+    await this.resourceAuth.assertTeacherAssignment(
+      principal,
+      assignment.classId,
+      assignment.subjectId,
+    );
 
     if (dto.score > assignment.maxScore) {
       throw new DomainException(

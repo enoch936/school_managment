@@ -1,33 +1,42 @@
-# Authentication & authorization
+# Authentication & Authorization
 
-## Authentication
+## 1. Authentication
 
-- **Passwords**: hashed with argon2id (`PasswordService`).
-- **Access token**: JWT, 15-minute TTL, delivered as an httpOnly cookie
-  (`sms_access_token`) and also returned in the body for non-browser clients.
-- **Refresh token**: opaque, 30-day TTL, stored hashed (SHA-256) in
-  refresh-token families. Rotation is enforced; reuse of a rotated token revokes
-  the whole family (session compromise response).
-- **MFA**: TOTP via `otplib`; enrolment returns an otpauth secret, confirmation
-  returns one-time recovery codes.
-- **Flows**: register (creates owner + organization), login, refresh, logout,
-  forgot/reset password, verify email.
+- Passwords: Argon2id via `PasswordService` with `memoryCost: 19456`, `timeCost: 2`,
+  `parallelism: 1`.
+- Access token: signed JWT, 15-minute TTL by default. Payload fields are **only** `sub`, `email`,
+  `sid`, and `type: 'access'`.
+- Refresh token: opaque token, 30-day TTL, stored as SHA-256 hash in a token family. Rotation is
+  single-use; reuse revokes the family and active sessions.
+- Cookies: `sms_access_token` (HttpOnly, `SameSite=Lax`) and `sms_refresh_token` (HttpOnly,
+  `SameSite=Strict`). Both use `Secure` when `COOKIE_SECURE=true`. **They are not signed cookies**;
+  their contents are validated as JWT/opaque tokens by the server.
+- MFA: TOTP setup/confirm/disable endpoints using `otplib`; recovery codes are generated on
+  confirmation.
+- Public flows: register, login, refresh, forgot/reset password, verify email. Authenticated flows:
+  logout, `me`, change-password, MFA management.
 
-## Authorization
+## 2. Authorization
 
-- **Model**: RBAC. `Role` → `Permission` via `RolePermission`; users are granted
-  roles through `UserRole` within a tenant scope (`Membership`).
-- **Permissions**: string keys of the form `resource:action` (see
-  `backend/src/common/constants/permissions.ts`).
-- **Enforcement**: `@RequirePermissions('student:manage')` + `PermissionsGuard`.
-  Platform admins bypass permission checks.
-- **Principal**: built per request from the database and cached briefly; role or
-  membership changes invalidate the cache.
+- RBAC: `Role` → `Permission` through `RolePermission`; users receive roles through `Membership`
+  and `UserRole`. Permission keys use `resource:action`.
+- `PermissionsGuard` enforces `@RequirePermissions(...)`; platform admins bypass permission checks
+  but sensitive-record access is audited.
+- The principal is rebuilt from DB state on each request (60-second cache) and includes
+  memberships, role keys, permissions, and the validated active context.
 
-## Tenant isolation
+## 3. Tenant context
 
-- The active organization is chosen via the `x-organization-id` header and must
-  correspond to one of the caller's memberships.
-- All queries are scoped by the organisation from the principal; client-supplied
-  organisation identifiers are treated as filters within that scope, never as
-  authority.
+- The JWT has no tenant claims. `x-organization-id`, `x-school-id`, `x-campus-id`, and
+  `x-academic-year-id` headers are used to select an active context.
+- `AuthorizationService` validates those headers against DB memberships and owning schools before
+  applying them; `@ActiveTenant()` reads the result from the request principal.
+- `ResourceAuthorizationService` adds relationship checks for students, guardians, teachers,
+  campuses, academic years, and sensitive health/discipline records.
+
+## 4. Configuration notes
+
+- `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `STORAGE_SIGNING_SECRET` are separate secrets;
+  the storage signer falls back to the access secret only if unset.
+- `COOKIE_DOMAIN` is accepted by environment validation and set in Compose, but the current
+  `cookie.util.ts` does not emit a `domain` attribute.

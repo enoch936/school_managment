@@ -47,6 +47,8 @@ export async function fetchAvailableContexts(): Promise<AvailableContextsRespons
   return api.get<AvailableContextsResponse>('/contexts/available');
 }
 
-export async function fetchActiveContext(): Promise<AvailableContextsResponse['active'] & { permissions: string[] }> {
+export async function fetchActiveContext(): Promise<
+  AvailableContextsResponse['active'] & { permissions: string[] }
+> {
   return api.get('/contexts/active');
 }

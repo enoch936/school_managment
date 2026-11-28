@@ -39,10 +39,7 @@ describe('ContextsService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ContextsService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [ContextsService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<ContextsService>(ContextsService);

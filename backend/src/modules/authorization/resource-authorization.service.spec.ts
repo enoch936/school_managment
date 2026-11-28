@@ -55,10 +55,7 @@ describe('ResourceAuthorizationService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ResourceAuthorizationService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [ResourceAuthorizationService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<ResourceAuthorizationService>(ResourceAuthorizationService);
@@ -68,21 +65,17 @@ describe('ResourceAuthorizationService', () => {
     prisma.school.findFirst.mockResolvedValue(null);
 
     const principal = createPrincipal();
-    await expect(
-      service.assertSchoolScope(principal, 'sch-attacker-target'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.assertSchoolScope(principal, 'sch-attacker-target')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('should enforce campus boundary when principal is bound to a campus', () => {
     const principal = createPrincipal({ activeCampusId: 'campus-north' });
 
-    expect(() =>
-      service.assertCampusScope(principal, 'campus-south'),
-    ).toThrow(ForbiddenException);
+    expect(() => service.assertCampusScope(principal, 'campus-south')).toThrow(ForbiddenException);
 
-    expect(() =>
-      service.assertCampusScope(principal, 'campus-north'),
-    ).not.toThrow();
+    expect(() => service.assertCampusScope(principal, 'campus-north')).not.toThrow();
   });
 
   it('should prevent parent from accessing non-linked student', async () => {
@@ -111,9 +104,9 @@ describe('ResourceAuthorizationService', () => {
     prisma.guardian.findUnique.mockResolvedValue({ id: 'guard-1' });
     prisma.studentGuardian.findUnique.mockResolvedValue(null); // Not linked!
 
-    await expect(
-      service.assertCanAccessStudent(parentPrincipal, 'std-victim'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.assertCanAccessStudent(parentPrincipal, 'std-victim')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('should log audit event when platform admin accesses sensitive health record', async () => {
@@ -203,8 +196,8 @@ describe('ResourceAuthorizationService', () => {
 
   it('should forbid modifying paid invoices', () => {
     const principal = createPrincipal();
-    expect(() =>
-      service.assertRecordStateMutable('Invoice', 'PAID', 'update', principal),
-    ).toThrow(ForbiddenException);
+    expect(() => service.assertRecordStateMutable('Invoice', 'PAID', 'update', principal)).toThrow(
+      ForbiddenException,
+    );
   });
 });

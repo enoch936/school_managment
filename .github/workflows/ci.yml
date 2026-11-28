@@ -6,39 +6,42 @@ on:
   pull_request:
 
 jobs:
-  backend:
+  verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://sms:sms@127.0.0.1:5432/sms?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://sms:sms@127.0.0.1:5432/sms?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-with-at-least-32-chars
+      JWT_REFRESH_SECRET: ci-refresh-secret-with-at-least-32-chars
+      STORAGE_SIGNING_SECRET: ci-storage-signing-secret-with-at-least-32-chars
+      COOKIE_SECURE: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 11.21.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: format:check
+        run: pnpm format:check
+      - run: pnpm --filter @sms/backend exec prisma validate
       - run: pnpm --filter @sms/backend prisma:generate
       - run: pnpm --filter @sms/backend typecheck
       - run: pnpm --filter @sms/backend lint
       - run: pnpm --filter @sms/backend test
+      - run: pnpm --filter @sms/backend test:e2e
       - run: pnpm --filter @sms/backend build
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @sms/frontend typecheck
       - run: pnpm --filter @sms/frontend lint
       - run: pnpm --filter @sms/frontend test
       - run: pnpm --filter @sms/frontend build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
+      - name: install Playwright Chromium
+        run: pnpm --filter @sms/frontend exec playwright install --with-deps chromium
+      - run: pnpm --filter @sms/frontend test:e2e

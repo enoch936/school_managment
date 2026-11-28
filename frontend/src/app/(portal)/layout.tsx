@@ -5,24 +5,23 @@ import { useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { Sidebar } from '@/components/navigation/sidebar';
 import { PortalHeader } from '@/components/navigation/portal-header';
-import { useAuthStore } from '@/lib/auth/store';
+import { useAuth } from '@/components/providers/auth-provider';
 import { useNotificationsSocket } from '@/lib/socket/use-notifications-socket';
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const user = useAuthStore((s) => s.user);
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   // Connect real-time WebSockets notifications listener
   useNotificationsSocket();
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isLoading && !isAuthenticated) {
       router.replace('/login');
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, isLoading, router]);
 
-  if (!isAuthenticated || !user) {
+  if (isLoading || !isAuthenticated || !user) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" />

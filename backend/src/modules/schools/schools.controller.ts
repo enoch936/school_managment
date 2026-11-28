@@ -117,10 +117,7 @@ export class SchoolsController {
 
   @Get('campuses/:id')
   @RequirePermissions(PERMISSIONS.CAMPUS_READ)
-  getCampus(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  getCampus(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.schools.getCampus(tenant.organizationId, id);
   }
 
@@ -300,10 +297,7 @@ export class SchoolsController {
   @Patch('organization/subscription')
   @RequirePermissions(PERMISSIONS.PLATFORM_MANAGE)
   @Audit('subscription.update', 'Subscription')
-  updateSubscription(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: UpdateSubscriptionDto,
-  ) {
+  updateSubscription(@ActiveTenant() tenant: TenantContext, @Body() dto: UpdateSubscriptionDto) {
     return this.schools.updateTenantSubscription(tenant.organizationId, dto);
   }
 
@@ -318,10 +312,7 @@ export class SchoolsController {
   @Post('organization/feature-flags')
   @RequirePermissions(PERMISSIONS.SCHOOL_MANAGE)
   @Audit('feature_flag.toggle', 'FeatureFlag')
-  toggleFeatureFlag(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: ToggleFeatureFlagDto,
-  ) {
+  toggleFeatureFlag(@ActiveTenant() tenant: TenantContext, @Body() dto: ToggleFeatureFlagDto) {
     return this.schools.toggleFeatureFlag(tenant.organizationId, dto);
   }
 

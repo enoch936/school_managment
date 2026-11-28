@@ -7,13 +7,38 @@ import type { AuthPrincipal } from '../../common/interfaces/auth-principal.inter
 describe('SchoolsService', () => {
   let service: SchoolsService;
   let prisma: {
-    school: { findFirst: jest.Mock; create: jest.Mock; findMany: jest.Mock; count: jest.Mock; update: jest.Mock };
-    campus: { findFirst: jest.Mock; create: jest.Mock; findMany: jest.Mock; count: jest.Mock; update: jest.Mock };
+    school: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      update: jest.Mock;
+    };
+    campus: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      update: jest.Mock;
+    };
     academicYear: { create: jest.Mock };
     term: { create: jest.Mock };
-    gradingScale: { create: jest.Mock; findFirst: jest.Mock; findMany: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
+    gradingScale: {
+      create: jest.Mock;
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      update: jest.Mock;
+      updateMany: jest.Mock;
+    };
     schoolPolicy: { createMany: jest.Mock; findMany: jest.Mock; upsert: jest.Mock };
-    documentTemplate: { createMany: jest.Mock; findFirst: jest.Mock; findMany: jest.Mock; create: jest.Mock; update: jest.Mock; delete: jest.Mock };
+    documentTemplate: {
+      createMany: jest.Mock;
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+      delete: jest.Mock;
+    };
     subscription: { findFirst: jest.Mock; create: jest.Mock; update: jest.Mock };
     featureFlag: { findMany: jest.Mock; upsert: jest.Mock };
     organization: { findUnique: jest.Mock; update: jest.Mock };
@@ -50,13 +75,38 @@ describe('SchoolsService', () => {
 
   beforeEach(async () => {
     prisma = {
-      school: { findFirst: jest.fn(), create: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
-      campus: { findFirst: jest.fn(), create: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
+      school: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
+      },
+      campus: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
+      },
       academicYear: { create: jest.fn() },
       term: { create: jest.fn() },
-      gradingScale: { create: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+      gradingScale: {
+        create: jest.fn(),
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+      },
       schoolPolicy: { createMany: jest.fn(), findMany: jest.fn(), upsert: jest.fn() },
-      documentTemplate: { createMany: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+      documentTemplate: {
+        createMany: jest.fn(),
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
       subscription: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
       featureFlag: { findMany: jest.fn(), upsert: jest.fn() },
       organization: { findUnique: jest.fn(), update: jest.fn() },
@@ -68,10 +118,7 @@ describe('SchoolsService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SchoolsService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [SchoolsService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<SchoolsService>(SchoolsService);
@@ -174,7 +221,11 @@ describe('SchoolsService', () => {
       });
       prisma.campus.count.mockResolvedValue(2);
       prisma.campus.findFirst.mockResolvedValue(null);
-      prisma.campus.create.mockResolvedValue({ id: 'cmp-new', name: 'North Campus', code: 'NORTH' });
+      prisma.campus.create.mockResolvedValue({
+        id: 'cmp-new',
+        name: 'North Campus',
+        code: 'NORTH',
+      });
 
       const campus = await service.createCampus('org-1', {
         schoolId: 'sch-1',
@@ -221,8 +272,8 @@ describe('SchoolsService', () => {
       });
 
       prisma.student.count.mockResolvedValue(500); // 50%
-      prisma.staff.count.mockResolvedValue(25);     // 25%
-      prisma.campus.count.mockResolvedValue(2);    // 40%
+      prisma.staff.count.mockResolvedValue(25); // 25%
+      prisma.campus.count.mockResolvedValue(2); // 40%
       prisma.school.count.mockResolvedValue(1);
 
       const data = await service.getTenantSubscription('org-1');

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,22 +13,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/components/providers/auth-provider';
 import { ApiError } from '@/lib/api/types';
+import { loginSchema, type LoginFormValues } from '@/features/auth/schemas';
 
-const schema = z.object({
-  email: z.string().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
-  mfaCode: z.string().optional(),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = LoginFormValues;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
   const [mfaRequired, setMfaRequired] = useState(false);
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '', mfaCode: '' },
   });
 
@@ -50,10 +44,10 @@ export default function LoginPage() {
   });
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       router.replace('/dashboard');
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, isLoading, router]);
 
   return (
     <Card>
@@ -65,7 +59,13 @@ export default function LoginPage() {
         <form className="space-y-4" onSubmit={onSubmit} noValidate>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" autoComplete="email" placeholder="you@school.example" {...form.register('email')} />
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@school.example"
+              {...form.register('email')}
+            />
             {form.formState.errors.email && (
               <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
             )}
@@ -78,7 +78,12 @@ export default function LoginPage() {
                 Forgot?
               </Link>
             </div>
-            <Input id="password" type="password" autoComplete="current-password" {...form.register('password')} />
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              {...form.register('password')}
+            />
             {form.formState.errors.password && (
               <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
             )}
@@ -87,12 +92,20 @@ export default function LoginPage() {
           {mfaRequired && (
             <div className="space-y-2">
               <Label htmlFor="mfaCode">Authentication code</Label>
-              <Input id="mfaCode" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" {...form.register('mfaCode')} />
+              <Input
+                id="mfaCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                {...form.register('mfaCode')}
+              />
             </div>
           )}
 
           <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            {form.formState.isSubmitting && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            )}
             Sign in
           </Button>
         </form>

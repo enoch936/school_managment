@@ -3,14 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  Plus,
-  Search,
-  ShieldAlert,
-  HeartPulse,
-  Activity,
-  Loader2,
-} from 'lucide-react';
+import { Plus, Search, ShieldAlert, HeartPulse, Activity, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { studentsApi, type StudentListItem } from '@/features/students/api';
 import { disciplineHealthApi } from '@/features/discipline-health/api';
@@ -68,7 +61,10 @@ export default function DisciplineHealthPage() {
     queryFn: () => api.get<School[]>('/schools', { query: { pageSize: 50 } }),
   });
 
-  const students: StudentListItem[] = useMemo(() => studentsQuery.data?.data ?? [], [studentsQuery.data]);
+  const students: StudentListItem[] = useMemo(
+    () => studentsQuery.data?.data ?? [],
+    [studentsQuery.data],
+  );
   const schools = useMemo(() => schoolsQuery.data ?? [], [schoolsQuery.data]);
 
   const activeStudentHealthQuery = useQuery({
@@ -79,8 +75,15 @@ export default function DisciplineHealthPage() {
   });
 
   const updateCaseMutation = useMutation({
-    mutationFn: ({ id, status, actionTaken }: { id: string; status?: string; actionTaken?: string }) =>
-      disciplineHealthApi.updateCase(id, { status, actionTaken }),
+    mutationFn: ({
+      id,
+      status,
+      actionTaken,
+    }: {
+      id: string;
+      status?: string;
+      actionTaken?: string;
+    }) => disciplineHealthApi.updateCase(id, { status, actionTaken }),
     onSuccess: () => {
       toast.success('Case updated successfully');
       void queryClient.invalidateQueries({ queryKey: ['discipline-cases'] });
@@ -153,7 +156,10 @@ export default function DisciplineHealthPage() {
               {meta ? `${meta.total} case${meta.total === 1 ? '' : 's'}` : 'Discipline Incidents'}
             </CardTitle>
             <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+              <Search
+                className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground"
+                aria-hidden
+              />
               <Input
                 className="pl-8 sm:w-64"
                 placeholder="Search category, description"
@@ -217,8 +223,8 @@ export default function DisciplineHealthPage() {
                           c.status === 'RESOLVED'
                             ? 'success'
                             : c.status === 'INVESTIGATING'
-                            ? 'warning'
-                            : 'destructive'
+                              ? 'warning'
+                              : 'destructive'
                         }
                       >
                         {c.status}
@@ -300,7 +306,8 @@ export default function DisciplineHealthPage() {
                 !activeStudentHealthQuery.isLoading &&
                 !activeStudentHealthQuery.data && (
                   <div className="py-12 text-center text-muted-foreground">
-                    No medical record recorded for this student yet. Click &quot;Update Medical Profile&quot; to create one.
+                    No medical record recorded for this student yet. Click &quot;Update Medical
+                    Profile&quot; to create one.
                   </div>
                 )}
 
@@ -330,7 +337,8 @@ export default function DisciplineHealthPage() {
                       Medical Conditions
                     </span>
                     <p className="text-sm rounded-md border border-border p-3 bg-card">
-                      {activeStudentHealthQuery.data.conditions ?? 'No chronic conditions recorded.'}
+                      {activeStudentHealthQuery.data.conditions ??
+                        'No chronic conditions recorded.'}
                     </p>
                   </div>
 
@@ -408,7 +416,10 @@ function CreateDisciplineModal({
   const [description, setDescription] = useState('');
   const [actionTaken, setActionTaken] = useState('');
 
-  const selectedStudent = useMemo(() => students.find((s) => s.id === studentId), [students, studentId]);
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === studentId),
+    [students, studentId],
+  );
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -536,7 +547,10 @@ function UpsertHealthModal({
   const [medications, setMedications] = useState('');
   const [notes, setNotes] = useState('');
 
-  const selectedStudent = useMemo(() => students.find((s) => s.id === studentId), [students, studentId]);
+  const selectedStudent = useMemo(
+    () => students.find((s) => s.id === studentId),
+    [students, studentId],
+  );
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -643,10 +657,7 @@ function UpsertHealthModal({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              onClick={() => mutation.mutate()}
-              disabled={mutation.isPending || !studentId}
-            >
+            <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || !studentId}>
               {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save Medical Record
             </Button>

@@ -1,42 +1,49 @@
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import express from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import type { AppConfig } from './config/configuration';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, bodyParser: false });
   const config = app.get(ConfigService<AppConfig, true>);
 
   app.useLogger(app.get(Logger));
+  app.use(express.json({ limit: '6mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '6mb' }));
   app.use(helmet());
   app.use(cookieParser());
 
   app.setGlobalPrefix(config.get('API_PREFIX', { infer: true }), {
     exclude: ['health', 'health/ready'],
   });
-  app.enableVersioning({ type: VersioningType.URI, defaultVersion: config.get('API_VERSION', { infer: true }) });
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: config.get('API_VERSION', { infer: true }),
+  });
 
   app.enableCors({
     origin: config.get('corsOrigins', { infer: true }),
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-request-id', 'x-csrf-token'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-organization-id',
+      'x-school-id',
+      'x-campus-id',
+      'x-academic-year-id',
+      'x-request-id',
+      'x-csrf-token',
+      'idempotency-key',
+    ],
     exposedHeaders: ['x-request-id'],
   });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('School Management System API')
@@ -59,9 +66,7 @@ async function bootstrap(): Promise<void> {
   await app.listen(port);
   app
     .get(Logger)
-    .log(
-      `API listening on http://localhost:${port}/${config.get('apiBasePath', { infer: true })}`,
-    );
+    .log(`API listening on http://localhost:${port}/${config.get('apiBasePath', { infer: true })}`);
 }
 
 void bootstrap();

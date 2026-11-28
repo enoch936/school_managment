@@ -121,7 +121,8 @@ export class TimetablesService {
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
 
     const where: Prisma.TimetableEntryWhereInput = {
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
       ...(query.classId ? { classId: query.classId } : {}),
       ...(query.sectionId ? { sectionId: query.sectionId } : {}),

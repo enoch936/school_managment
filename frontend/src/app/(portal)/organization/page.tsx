@@ -1,12 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
   Calendar,
   CreditCard,
+  Loader2,
   MapPin,
+  Pencil,
   Plus,
   Save,
   Shield,
@@ -26,6 +31,7 @@ import { useAuthStore } from '@/lib/auth/store';
 import {
   createCalendarEvent,
   createCampus,
+  createGradingScale,
   deleteCalendarEvent,
   deleteCampus,
   getSchool,
@@ -36,8 +42,266 @@ import {
   listSchools,
   onboardSchool,
   toggleFeatureFlag,
+  updateGradingScale,
   updateSchool,
+  upsertSchoolPolicy,
 } from '@/features/schools/api';
+import type { GradeBand, GradingScale, SchoolPolicy } from '@/features/schools/api';
+
+function parseBands(value: string): GradeBand[] | null {
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    return parsed as GradeBand[];
+  } catch {
+    return null;
+  }
+}
+
+const scaleSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters'),
+  type: z.string().min(1, 'Type is required'),
+  isDefault: z.boolean(),
+  bandsText: z
+    .string()
+    .refine((value) => parseBands(value) !== null, 'Enter at least one valid grade band'),
+});
+
+type ScaleValues = z.infer<typeof scaleSchema>;
+
+function GradingScaleModal({
+  schoolId,
+  scale,
+  onClose,
+}: {
+  schoolId: string;
+  scale: GradingScale | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const form = useForm<ScaleValues>({
+    resolver: zodResolver(scaleSchema),
+    defaultValues: {
+      name: scale?.name ?? '',
+      type: scale?.type ?? '',
+      isDefault: scale?.isDefault ?? false,
+      bandsText: JSON.stringify(scale?.bands ?? [], null, 2),
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: ScaleValues) => {
+      const bands = parseBands(values.bandsText)!;
+      const payload = { name: values.name, type: values.type, isDefault: values.isDefault, bands };
+      return scale ? updateGradingScale(scale.id, payload) : createGradingScale(schoolId, payload);
+    },
+    onSuccess: () => {
+      toast.success(scale ? 'Grading scale updated' : 'Grading scale created');
+      void queryClient.invalidateQueries({ queryKey: ['school', schoolId] });
+      void queryClient.invalidateQueries({ queryKey: ['schools'] });
+      onClose();
+    },
+    onError: (err: { message?: string }) =>
+      toast.error(err.message ?? 'Unable to save grading scale'),
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+      <Card className="w-full max-w-2xl shadow-xl max-h-[90vh] flex flex-col">
+        <CardHeader className="border-b">
+          <CardTitle>{scale ? 'Edit' : 'Add'} Grading Scale</CardTitle>
+          <CardDescription>
+            Define grade bands as a JSON array of grade, minPercentage, maxPercentage, gpaValue, and
+            description.
+          </CardDescription>
+        </CardHeader>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+          noValidate
+        >
+          <CardContent className="flex-1 space-y-4 overflow-y-auto p-6">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>Scale name</Label>
+                <Input {...form.register('name')} />
+                {form.formState.errors.name && (
+                  <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Label>Type</Label>
+                <Input {...form.register('type')} />
+                {form.formState.errors.type && (
+                  <p className="text-sm text-destructive">{form.formState.errors.type.message}</p>
+                )}
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...form.register('isDefault')} /> Default scale for this
+              school
+            </label>
+            <div className="space-y-1">
+              <Label>Grade bands (JSON)</Label>
+              <textarea
+                rows={10}
+                className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+                {...form.register('bandsText')}
+              />
+              {form.formState.errors.bandsText && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.bandsText.message}
+                </p>
+              )}
+            </div>
+          </CardContent>
+          <div className="flex justify-end gap-2 border-t p-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function parsePolicyValue(value: string): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const policySchema = z.object({
+  category: z.string().min(1, 'Category is required'),
+  key: z.string().min(1, 'Key is required'),
+  name: z.string().min(1, 'Name is required'),
+  description: z.string(),
+  valueText: z
+    .string()
+    .refine((value) => parsePolicyValue(value) !== null, 'Enter a valid JSON object'),
+});
+
+type PolicyValues = z.infer<typeof policySchema>;
+
+function PolicyModal({
+  schoolId,
+  policy,
+  onClose,
+}: {
+  schoolId: string;
+  policy: SchoolPolicy | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const form = useForm<PolicyValues>({
+    resolver: zodResolver(policySchema),
+    defaultValues: {
+      category: policy?.category ?? '',
+      key: policy?.key ?? '',
+      name: policy?.name ?? '',
+      description: policy?.description ?? '',
+      valueText: JSON.stringify(policy?.value ?? {}, null, 2),
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: PolicyValues) =>
+      upsertSchoolPolicy(schoolId, {
+        category: values.category,
+        key: values.key,
+        name: values.name,
+        description: values.description || undefined,
+        value: parsePolicyValue(values.valueText)!,
+      }),
+    onSuccess: () => {
+      toast.success(policy ? 'Policy updated' : 'Policy created');
+      void queryClient.invalidateQueries({ queryKey: ['school', schoolId] });
+      void queryClient.invalidateQueries({ queryKey: ['schools'] });
+      onClose();
+    },
+    onError: (err: { message?: string }) => toast.error(err.message ?? 'Unable to save policy'),
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+      <Card className="w-full max-w-2xl shadow-xl max-h-[90vh] flex flex-col">
+        <CardHeader className="border-b">
+          <CardTitle>{policy ? 'Edit' : 'Add'} School Policy</CardTitle>
+          <CardDescription>Configure the policy value as a JSON object.</CardDescription>
+        </CardHeader>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+          noValidate
+        >
+          <CardContent className="flex-1 space-y-4 overflow-y-auto p-6">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>Category</Label>
+                <Input {...form.register('category')} />
+                {form.formState.errors.category && (
+                  <p className="text-sm text-destructive">
+                    {form.formState.errors.category.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Label>Key</Label>
+                <Input {...form.register('key')} />
+                {form.formState.errors.key && (
+                  <p className="text-sm text-destructive">{form.formState.errors.key.message}</p>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>Name</Label>
+              <Input {...form.register('name')} />
+              {form.formState.errors.name && (
+                <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              <Label>Description</Label>
+              <Input {...form.register('description')} />
+            </div>
+            <div className="space-y-1">
+              <Label>Value (JSON)</Label>
+              <textarea
+                rows={8}
+                className="w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+                {...form.register('valueText')}
+              />
+              {form.formState.errors.valueText && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.valueText.message}
+                </p>
+              )}
+            </div>
+          </CardContent>
+          <div className="flex justify-end gap-2 border-t p-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
+  );
+}
 
 export default function OrganizationPage() {
   const queryClient = useQueryClient();
@@ -45,15 +309,25 @@ export default function OrganizationPage() {
   const hasPermission = useAuthStore((s) => s.hasPermission);
   const canManage = hasPermission('school:manage');
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'campuses' | 'calendar' | 'policies' | 'subscription' | 'features'>('profile');
+  const [activeTab, setActiveTab] = useState<
+    'profile' | 'campuses' | 'calendar' | 'policies' | 'subscription' | 'features'
+  >('profile');
 
   // Modals state
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isCampusModalOpen, setIsCampusModalOpen] = useState(false);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
+  const [editingScale, setEditingScale] = useState<GradingScale | null | undefined>(undefined);
+  const [editingPolicy, setEditingPolicy] = useState<SchoolPolicy | null | undefined>(undefined);
 
   // New Campus Form
-  const [newCampus, setNewCampus] = useState({ name: '', code: '', address: '', capacity: 500, phone: '' });
+  const [newCampus, setNewCampus] = useState({
+    name: '',
+    code: '',
+    address: '',
+    capacity: '',
+    phone: '',
+  });
 
   // New Calendar Event Form
   const [newEvent, setNewEvent] = useState({
@@ -76,16 +350,16 @@ export default function OrganizationPage() {
     address: '',
     website: '',
     taxId: '',
-    timezone: 'Africa/Addis_Ababa',
-    currency: 'ETB',
-    locale: 'en',
-    mainCampusName: 'Main Campus',
-    mainCampusCode: 'MAIN',
-    academicYearName: '2026-2027 Academic Year',
-    academicYearStartDate: '2026-09-01',
-    academicYearEndDate: '2027-06-30',
-    termNames: 'Semester 1, Semester 2',
-    minAttendancePercentage: 75,
+    timezone: '',
+    currency: '',
+    locale: '',
+    mainCampusName: '',
+    mainCampusCode: '',
+    academicYearName: '',
+    academicYearStartDate: '',
+    academicYearEndDate: '',
+    termNames: '',
+    minAttendancePercentage: 0,
   });
 
   // Queries
@@ -142,7 +416,7 @@ export default function OrganizationPage() {
     onSuccess: () => {
       toast.success('New campus created successfully');
       setIsCampusModalOpen(false);
-      setNewCampus({ name: '', code: '', address: '', capacity: 500, phone: '' });
+      setNewCampus({ name: '', code: '', address: '', capacity: '', phone: '' });
       void queryClient.invalidateQueries({ queryKey: ['campuses', selectedSchoolId] });
       void queryClient.invalidateQueries({ queryKey: ['organization', 'subscription'] });
     },
@@ -160,7 +434,8 @@ export default function OrganizationPage() {
   });
 
   const createEventMutation = useMutation({
-    mutationFn: (data: Parameters<typeof createCalendarEvent>[1]) => createCalendarEvent(selectedSchoolId!, data),
+    mutationFn: (data: Parameters<typeof createCalendarEvent>[1]) =>
+      createCalendarEvent(selectedSchoolId!, data),
     onSuccess: () => {
       toast.success('Calendar event scheduled');
       setIsEventModalOpen(false);
@@ -178,7 +453,8 @@ export default function OrganizationPage() {
   });
 
   const toggleFlagMutation = useMutation({
-    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) => toggleFeatureFlag(key, enabled),
+    mutationFn: ({ key, enabled }: { key: string; enabled: boolean }) =>
+      toggleFeatureFlag(key, enabled),
     onSuccess: () => {
       toast.success('Feature flag state updated');
       void queryClient.invalidateQueries({ queryKey: ['organization', 'feature-flags'] });
@@ -188,7 +464,9 @@ export default function OrganizationPage() {
   const onboardMutation = useMutation({
     mutationFn: onboardSchool,
     onSuccess: () => {
-      toast.success('School onboarded successfully with campus, academic year, and default policies!');
+      toast.success(
+        'School onboarded successfully with campus, academic year, and default policies!',
+      );
       setIsOnboardingOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['schools'] });
       void queryClient.invalidateQueries({ queryKey: ['contexts'] });
@@ -204,8 +482,27 @@ export default function OrganizationPage() {
   const handleOnboardSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onboardMutation.mutate({
-      ...onboardForm,
-      termNames: onboardForm.termNames.split(',').map((t) => t.trim()).filter(Boolean),
+      name: onboardForm.name,
+      code: onboardForm.code,
+      type: onboardForm.type || undefined,
+      email: onboardForm.email || undefined,
+      phone: onboardForm.phone || undefined,
+      address: onboardForm.address || undefined,
+      website: onboardForm.website || undefined,
+      taxId: onboardForm.taxId || undefined,
+      timezone: onboardForm.timezone || undefined,
+      locale: onboardForm.locale || undefined,
+      currency: onboardForm.currency || undefined,
+      mainCampusName: onboardForm.mainCampusName,
+      mainCampusCode: onboardForm.mainCampusCode,
+      academicYearName: onboardForm.academicYearName,
+      academicYearStartDate: onboardForm.academicYearStartDate,
+      academicYearEndDate: onboardForm.academicYearEndDate,
+      termNames: onboardForm.termNames
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+      minAttendancePercentage: onboardForm.minAttendancePercentage || undefined,
     });
   };
 
@@ -216,7 +513,8 @@ export default function OrganizationPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Organization & School Management</h1>
           <p className="text-sm text-muted-foreground">
-            Configure school profiles, branches, academic calendars, policies, SaaS quotas, and feature flags.
+            Configure school profiles, branches, academic calendars, policies, SaaS quotas, and
+            feature flags.
           </p>
         </div>
         {canManage && (
@@ -284,12 +582,15 @@ export default function OrganizationPage() {
           <CardHeader>
             <CardTitle>School Profile & Regional Settings</CardTitle>
             <CardDescription>
-              General institutional details, contact information, timezone, locale, and operational currency.
+              General institutional details, contact information, timezone, locale, and operational
+              currency.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {isSchoolLoading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">Loading school details...</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Loading school details...
+              </div>
             ) : (
               <form onSubmit={handleProfileSave} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -330,7 +631,9 @@ export default function OrganizationPage() {
                   <Input
                     id="address"
                     defaultValue={schoolDetails?.address ?? ''}
-                    onChange={(e) => setProfileForm((prev) => ({ ...prev, address: e.target.value }))}
+                    onChange={(e) =>
+                      setProfileForm((prev) => ({ ...prev, address: e.target.value }))
+                    }
                     disabled={!canManage}
                   />
                 </div>
@@ -339,7 +642,9 @@ export default function OrganizationPage() {
                   <Input
                     id="website"
                     defaultValue={schoolDetails?.website ?? ''}
-                    onChange={(e) => setProfileForm((prev) => ({ ...prev, website: e.target.value }))}
+                    onChange={(e) =>
+                      setProfileForm((prev) => ({ ...prev, website: e.target.value }))
+                    }
                     disabled={!canManage}
                   />
                 </div>
@@ -357,7 +662,9 @@ export default function OrganizationPage() {
                   <Input
                     id="timezone"
                     defaultValue={schoolDetails?.timezone}
-                    onChange={(e) => setProfileForm((prev) => ({ ...prev, timezone: e.target.value }))}
+                    onChange={(e) =>
+                      setProfileForm((prev) => ({ ...prev, timezone: e.target.value }))
+                    }
                     disabled={!canManage}
                   />
                 </div>
@@ -366,7 +673,9 @@ export default function OrganizationPage() {
                   <Input
                     id="currency"
                     defaultValue={schoolDetails?.currency}
-                    onChange={(e) => setProfileForm((prev) => ({ ...prev, currency: e.target.value }))}
+                    onChange={(e) =>
+                      setProfileForm((prev) => ({ ...prev, currency: e.target.value }))
+                    }
                     disabled={!canManage}
                   />
                 </div>
@@ -375,14 +684,20 @@ export default function OrganizationPage() {
                   <Input
                     id="logoUrl"
                     defaultValue={schoolDetails?.logoUrl ?? ''}
-                    onChange={(e) => setProfileForm((prev) => ({ ...prev, logoUrl: e.target.value }))}
+                    onChange={(e) =>
+                      setProfileForm((prev) => ({ ...prev, logoUrl: e.target.value }))
+                    }
                     disabled={!canManage}
                   />
                 </div>
 
                 {canManage && (
                   <div className="sm:col-span-2 flex justify-end pt-4">
-                    <Button type="submit" disabled={updateSchoolMutation.isPending} className="gap-2">
+                    <Button
+                      type="submit"
+                      disabled={updateSchoolMutation.isPending}
+                      className="gap-2"
+                    >
                       <Save className="h-4 w-4" /> Save Changes
                     </Button>
                   </div>
@@ -399,7 +714,9 @@ export default function OrganizationPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold">Campuses & Branch Network</h2>
-              <p className="text-xs text-muted-foreground">Manage physical campuses, student capacities, and facility allocations.</p>
+              <p className="text-xs text-muted-foreground">
+                Manage physical campuses, student capacities, and facility allocations.
+              </p>
             </div>
             {canManage && (
               <Button size="sm" onClick={() => setIsCampusModalOpen(true)} className="gap-2">
@@ -416,12 +733,16 @@ export default function OrganizationPage() {
                     <CardTitle className="text-base font-semibold">{c.name}</CardTitle>
                     <Badge variant="outline">{c.code}</Badge>
                   </div>
-                  <CardDescription className="text-xs">{c.address ?? 'No address provided'}</CardDescription>
+                  <CardDescription className="text-xs">
+                    {c.address ?? 'No address provided'}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-2 text-xs">
                   <div className="flex justify-between border-t pt-2">
                     <span className="text-muted-foreground">Max Capacity:</span>
-                    <span className="font-medium">{c.capacity ? `${c.capacity} students` : 'Unlimited'}</span>
+                    <span className="font-medium">
+                      {c.capacity ? `${c.capacity} students` : 'Unlimited'}
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Enrolled Students:</span>
@@ -465,7 +786,9 @@ export default function OrganizationPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Academic Calendar Events & Holidays</CardTitle>
-              <CardDescription>Scheduled holidays, examination periods, term breaks, and school activities.</CardDescription>
+              <CardDescription>
+                Scheduled holidays, examination periods, term breaks, and school activities.
+              </CardDescription>
             </div>
             {canManage && (
               <Button size="sm" onClick={() => setIsEventModalOpen(true)} className="gap-2">
@@ -475,7 +798,9 @@ export default function OrganizationPage() {
           </CardHeader>
           <CardContent>
             {calendarEvents?.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">No calendar events scheduled yet.</div>
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                No calendar events scheduled yet.
+              </div>
             ) : (
               <div className="divide-y rounded-md border">
                 {calendarEvents?.map((event) => (
@@ -483,15 +808,21 @@ export default function OrganizationPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-sm">{event.title}</span>
-                        <Badge variant="secondary" className="text-[10px]">{event.type}</Badge>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {event.type}
+                        </Badge>
                         {event.affectsAttendance && (
-                          <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-amber-600 border-amber-300"
+                          >
                             No Attendance
                           </Badge>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(event.startDate).toLocaleDateString()} — {new Date(event.endDate).toLocaleDateString()}
+                        {new Date(event.startDate).toLocaleDateString()} —{' '}
+                        {new Date(event.endDate).toLocaleDateString()}
                         {event.description ? ` • ${event.description}` : ''}
                       </p>
                     </div>
@@ -517,22 +848,47 @@ export default function OrganizationPage() {
       {activeTab === 'policies' && (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Grading Scale & Letter Bands</CardTitle>
-              <CardDescription>Configured score thresholds and GPA weights.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="text-base">Grading Scale & Letter Bands</CardTitle>
+                <CardDescription>Configured score thresholds and GPA weights.</CardDescription>
+              </div>
+              {canManage && Boolean(selectedSchoolId) && (
+                <Button size="sm" variant="outline" onClick={() => setEditingScale(null)}>
+                  <Plus className="mr-1.5 h-4 w-4" /> Add scale
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               {schoolDetails?.gradingScales?.map((scale) => (
-                <div key={scale.id} className="space-y-3">
+                <div
+                  key={scale.id}
+                  className="space-y-3 border-b py-3 first:pt-0 last:border-0 last:pb-0"
+                >
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-sm">{scale.name}</span>
-                    <Badge variant="outline">{scale.type}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">{scale.type}</Badge>
+                      {canManage && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Edit scale"
+                          onClick={() => setEditingScale(scale)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className="divide-y rounded border text-xs">
                     {scale.bands?.map((b) => (
                       <div key={b.grade} className="flex justify-between p-2">
                         <span className="font-bold text-primary">{b.grade}</span>
-                        <span>{b.minPercentage}% – {b.maxPercentage}%</span>
+                        <span>
+                          {b.minPercentage}% – {b.maxPercentage}%
+                        </span>
                         <span className="text-muted-foreground">GPA: {b.gpaValue ?? 'N/A'}</span>
                         <span className="text-muted-foreground">{b.description}</span>
                       </div>
@@ -544,16 +900,38 @@ export default function OrganizationPage() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Configurable Institutional Policies</CardTitle>
-              <CardDescription>Attendance thresholds, finance rules, and passing standards.</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div>
+                <CardTitle className="text-base">Configurable Institutional Policies</CardTitle>
+                <CardDescription>
+                  Attendance thresholds, finance rules, and passing standards.
+                </CardDescription>
+              </div>
+              {canManage && Boolean(selectedSchoolId) && (
+                <Button size="sm" variant="outline" onClick={() => setEditingPolicy(null)}>
+                  <Plus className="mr-1.5 h-4 w-4" /> Add policy
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               {schoolDetails?.policies?.map((policy) => (
                 <div key={policy.id} className="rounded-md border p-3 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-sm">{policy.name}</span>
-                    <Badge variant="secondary">{policy.category}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary">{policy.category}</Badge>
+                      {canManage && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Edit policy"
+                          onClick={() => setEditingPolicy(policy)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <p className="text-muted-foreground">{policy.description}</p>
                   <pre className="mt-2 rounded bg-muted/50 p-2 font-mono text-[11px] overflow-x-auto">
@@ -578,7 +956,9 @@ export default function OrganizationPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <Badge variant="secondary">{subscriptionInfo?.subscription.status ?? 'ACTIVE'}</Badge>
+                <Badge variant="secondary">
+                  {subscriptionInfo?.subscription.status ?? 'ACTIVE'}
+                </Badge>
               </CardContent>
             </Card>
 
@@ -610,7 +990,9 @@ export default function OrganizationPage() {
           <Card>
             <CardHeader>
               <CardTitle>Tenant Quota Utilization</CardTitle>
-              <CardDescription>Resource capacities enforced across all schools and campuses.</CardDescription>
+              <CardDescription>
+                Resource capacities enforced across all schools and campuses.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {/* Students Quota */}
@@ -618,13 +1000,17 @@ export default function OrganizationPage() {
                 <div className="flex justify-between text-xs">
                   <span className="font-medium">Students Registered</span>
                   <span>
-                    {subscriptionInfo?.usage.students.current} / {subscriptionInfo?.usage.students.limit} ({subscriptionInfo?.usage.students.utilizationPercent}%)
+                    {subscriptionInfo?.usage.students.current} /{' '}
+                    {subscriptionInfo?.usage.students.limit} (
+                    {subscriptionInfo?.usage.students.utilizationPercent}%)
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
                     className="h-full bg-primary transition-all"
-                    style={{ width: `${Math.min(100, subscriptionInfo?.usage.students.utilizationPercent ?? 0)}%` }}
+                    style={{
+                      width: `${Math.min(100, subscriptionInfo?.usage.students.utilizationPercent ?? 0)}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -634,13 +1020,16 @@ export default function OrganizationPage() {
                 <div className="flex justify-between text-xs">
                   <span className="font-medium">Faculty & Staff Members</span>
                   <span>
-                    {subscriptionInfo?.usage.staff.current} / {subscriptionInfo?.usage.staff.limit} ({subscriptionInfo?.usage.staff.utilizationPercent}%)
+                    {subscriptionInfo?.usage.staff.current} / {subscriptionInfo?.usage.staff.limit}{' '}
+                    ({subscriptionInfo?.usage.staff.utilizationPercent}%)
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
                     className="h-full bg-sky-500 transition-all"
-                    style={{ width: `${Math.min(100, subscriptionInfo?.usage.staff.utilizationPercent ?? 0)}%` }}
+                    style={{
+                      width: `${Math.min(100, subscriptionInfo?.usage.staff.utilizationPercent ?? 0)}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -650,13 +1039,17 @@ export default function OrganizationPage() {
                 <div className="flex justify-between text-xs">
                   <span className="font-medium">Branches & Campuses</span>
                   <span>
-                    {subscriptionInfo?.usage.campuses.current} / {subscriptionInfo?.usage.campuses.limit} ({subscriptionInfo?.usage.campuses.utilizationPercent}%)
+                    {subscriptionInfo?.usage.campuses.current} /{' '}
+                    {subscriptionInfo?.usage.campuses.limit} (
+                    {subscriptionInfo?.usage.campuses.utilizationPercent}%)
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                   <div
                     className="h-full bg-amber-500 transition-all"
-                    style={{ width: `${Math.min(100, subscriptionInfo?.usage.campuses.utilizationPercent ?? 0)}%` }}
+                    style={{
+                      width: `${Math.min(100, subscriptionInfo?.usage.campuses.utilizationPercent ?? 0)}%`,
+                    }}
                   />
                 </div>
               </div>
@@ -680,7 +1073,9 @@ export default function OrganizationPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-sm">{flag.description}</span>
-                    <Badge variant="outline" className="text-[10px] font-mono">{flag.key}</Badge>
+                    <Badge variant="outline" className="text-[10px] font-mono">
+                      {flag.key}
+                    </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {flag.enabled ? 'Module enabled and accessible' : 'Module locked'}
@@ -690,7 +1085,9 @@ export default function OrganizationPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => toggleFlagMutation.mutate({ key: flag.key, enabled: !flag.enabled })}
+                    onClick={() =>
+                      toggleFlagMutation.mutate({ key: flag.key, enabled: !flag.enabled })
+                    }
                   >
                     {flag.enabled ? (
                       <ToggleRight className="h-6 w-6 text-primary" />
@@ -711,7 +1108,9 @@ export default function OrganizationPage() {
           <Card className="w-full max-w-lg shadow-xl">
             <CardHeader>
               <CardTitle>Add School Campus / Branch</CardTitle>
-              <CardDescription>Create an independent facility branch subject to your subscription quota.</CardDescription>
+              <CardDescription>
+                Create an independent facility branch subject to your subscription quota.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 py-2">
               <div>
@@ -743,14 +1142,25 @@ export default function OrganizationPage() {
                 <Input
                   type="number"
                   value={newCampus.capacity}
-                  onChange={(e) => setNewCampus((prev) => ({ ...prev, capacity: Number(e.target.value) }))}
+                  onChange={(e) => setNewCampus((prev) => ({ ...prev, capacity: e.target.value }))}
                 />
               </div>
             </CardContent>
             <div className="flex justify-end gap-2 p-6 pt-0 border-t mt-4">
-              <Button variant="outline" onClick={() => setIsCampusModalOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setIsCampusModalOpen(false)}>
+                Cancel
+              </Button>
               <Button
-                onClick={() => createCampusMutation.mutate({ ...newCampus, schoolId: selectedSchoolId! })}
+                onClick={() =>
+                  createCampusMutation.mutate({
+                    schoolId: selectedSchoolId!,
+                    name: newCampus.name,
+                    code: newCampus.code,
+                    address: newCampus.address || undefined,
+                    phone: newCampus.phone || undefined,
+                    capacity: newCampus.capacity ? Number(newCampus.capacity) : undefined,
+                  })
+                }
                 disabled={createCampusMutation.isPending || !newCampus.name || !newCampus.code}
               >
                 Create Campus
@@ -766,7 +1176,9 @@ export default function OrganizationPage() {
           <Card className="w-full max-w-lg shadow-xl">
             <CardHeader>
               <CardTitle>Schedule Academic Calendar Event</CardTitle>
-              <CardDescription>Define school holidays, term breaks, or exam sessions.</CardDescription>
+              <CardDescription>
+                Define school holidays, term breaks, or exam sessions.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 py-2">
               <div>
@@ -797,7 +1209,9 @@ export default function OrganizationPage() {
                   <Input
                     type="date"
                     value={newEvent.startDate}
-                    onChange={(e) => setNewEvent((prev) => ({ ...prev, startDate: e.target.value }))}
+                    onChange={(e) =>
+                      setNewEvent((prev) => ({ ...prev, startDate: e.target.value }))
+                    }
                   />
                 </div>
                 <div>
@@ -811,7 +1225,9 @@ export default function OrganizationPage() {
               </div>
             </CardContent>
             <div className="flex justify-end gap-2 p-6 pt-0 border-t mt-4">
-              <Button variant="outline" onClick={() => setIsEventModalOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setIsEventModalOpen(false)}>
+                Cancel
+              </Button>
               <Button
                 onClick={() => createEventMutation.mutate(newEvent)}
                 disabled={createEventMutation.isPending || !newEvent.title || !newEvent.startDate}
@@ -830,7 +1246,8 @@ export default function OrganizationPage() {
             <CardHeader className="border-b">
               <CardTitle>School Registration & Onboarding Wizard</CardTitle>
               <CardDescription>
-                Launch a complete school with foundational campus, academic year, grading scale, and policies.
+                Launch a complete school with foundational campus, academic year, grading scale, and
+                policies.
               </CardDescription>
             </CardHeader>
             <form onSubmit={handleOnboardSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -873,14 +1290,18 @@ export default function OrganizationPage() {
               </div>
 
               <div className="border-t pt-3">
-                <h4 className="font-semibold text-xs text-muted-foreground uppercase mb-2">Main Campus Branch</h4>
+                <h4 className="font-semibold text-xs text-muted-foreground uppercase mb-2">
+                  Main Campus Branch
+                </h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label>Main Campus Name</Label>
                     <Input
                       required
                       value={onboardForm.mainCampusName}
-                      onChange={(e) => setOnboardForm((p) => ({ ...p, mainCampusName: e.target.value }))}
+                      onChange={(e) =>
+                        setOnboardForm((p) => ({ ...p, mainCampusName: e.target.value }))
+                      }
                     />
                   </div>
                   <div>
@@ -888,21 +1309,27 @@ export default function OrganizationPage() {
                     <Input
                       required
                       value={onboardForm.mainCampusCode}
-                      onChange={(e) => setOnboardForm((p) => ({ ...p, mainCampusCode: e.target.value }))}
+                      onChange={(e) =>
+                        setOnboardForm((p) => ({ ...p, mainCampusCode: e.target.value }))
+                      }
                     />
                   </div>
                 </div>
               </div>
 
               <div className="border-t pt-3">
-                <h4 className="font-semibold text-xs text-muted-foreground uppercase mb-2">Initial Academic Calendar</h4>
+                <h4 className="font-semibold text-xs text-muted-foreground uppercase mb-2">
+                  Initial Academic Calendar
+                </h4>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
                     <Label>Academic Year Name</Label>
                     <Input
                       required
                       value={onboardForm.academicYearName}
-                      onChange={(e) => setOnboardForm((p) => ({ ...p, academicYearName: e.target.value }))}
+                      onChange={(e) =>
+                        setOnboardForm((p) => ({ ...p, academicYearName: e.target.value }))
+                      }
                     />
                   </div>
                   <div>
@@ -911,7 +1338,9 @@ export default function OrganizationPage() {
                       type="date"
                       required
                       value={onboardForm.academicYearStartDate}
-                      onChange={(e) => setOnboardForm((p) => ({ ...p, academicYearStartDate: e.target.value }))}
+                      onChange={(e) =>
+                        setOnboardForm((p) => ({ ...p, academicYearStartDate: e.target.value }))
+                      }
                     />
                   </div>
                   <div>
@@ -920,7 +1349,9 @@ export default function OrganizationPage() {
                       type="date"
                       required
                       value={onboardForm.academicYearEndDate}
-                      onChange={(e) => setOnboardForm((p) => ({ ...p, academicYearEndDate: e.target.value }))}
+                      onChange={(e) =>
+                        setOnboardForm((p) => ({ ...p, academicYearEndDate: e.target.value }))
+                      }
                     />
                   </div>
                   <div className="col-span-2">
@@ -944,6 +1375,22 @@ export default function OrganizationPage() {
             </form>
           </Card>
         </div>
+      )}
+
+      {editingScale !== undefined && selectedSchoolId && (
+        <GradingScaleModal
+          schoolId={selectedSchoolId}
+          scale={editingScale}
+          onClose={() => setEditingScale(undefined)}
+        />
+      )}
+
+      {editingPolicy !== undefined && selectedSchoolId && (
+        <PolicyModal
+          schoolId={selectedSchoolId}
+          policy={editingPolicy}
+          onClose={() => setEditingPolicy(undefined)}
+        />
       )}
     </div>
   );

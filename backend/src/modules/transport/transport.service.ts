@@ -59,7 +59,8 @@ export class TransportService {
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
 
     const where: Prisma.VehicleWhereInput = {
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.search
         ? {
             OR: [
@@ -124,7 +125,8 @@ export class TransportService {
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
 
     const where: Prisma.RouteWhereInput = {
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.search
         ? {
             OR: [{ name: { contains: query.search, mode: 'insensitive' } }],
@@ -164,7 +166,11 @@ export class TransportService {
     }
 
     if (route.vehicle && route._count.assignments >= route.vehicle.capacity) {
-      throw new DomainException('ROUTE_FULL', 'Vehicle assigned to this route has reached maximum capacity', HttpStatus.CONFLICT);
+      throw new DomainException(
+        'ROUTE_FULL',
+        'Vehicle assigned to this route has reached maximum capacity',
+        HttpStatus.CONFLICT,
+      );
     }
 
     const student = await this.prisma.student.findFirst({

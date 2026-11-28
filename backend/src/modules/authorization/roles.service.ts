@@ -7,11 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthorizationService } from './authorization.service';
-import {
-  AssignMembershipDto,
-  CreateCustomRoleDto,
-  UpdateCustomRoleDto,
-} from './dto/role.dto';
+import { AssignMembershipDto, CreateCustomRoleDto, UpdateCustomRoleDto } from './dto/role.dto';
 
 @Injectable()
 export class RolesService {
@@ -57,7 +53,10 @@ export class RolesService {
   }
 
   async createCustomRole(organizationId: string, dto: CreateCustomRoleDto) {
-    const normalizedKey = dto.key.toLowerCase().trim().replace(/[\s-]+/g, '_');
+    const normalizedKey = dto.key
+      .toLowerCase()
+      .trim()
+      .replace(/[\s-]+/g, '_');
 
     // Check key collision within system or current organization
     const existing = await this.prisma.role.findFirst({

@@ -34,7 +34,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/organization', label: 'Organization & Schools', icon: Building2, permission: 'school:read' },
+  {
+    href: '/organization',
+    label: 'Organization & Schools',
+    icon: Building2,
+    permission: 'school:read',
+  },
   { href: '/students', label: 'Students', icon: Users, permission: 'student:read' },
   { href: '/guardians', label: 'Guardians', icon: UserSquare2, permission: 'guardian:read' },
   { href: '/staff', label: 'Staff & HR', icon: Briefcase, permission: 'staff:read' },
@@ -46,7 +51,12 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/finance', label: 'Finance', icon: CreditCard, permission: 'invoice:read' },
   { href: '/library', label: 'Library', icon: Library, permission: 'library:read' },
   { href: '/transport', label: 'Transport', icon: Bus, permission: 'transport:read' },
-  { href: '/discipline-health', label: 'Discipline & Health', icon: HeartPulse, permission: 'discipline:read' },
+  {
+    href: '/discipline-health',
+    label: 'Discipline & Health',
+    icon: HeartPulse,
+    permission: 'discipline:read',
+  },
   { href: '/reports', label: 'Reports', icon: FileBarChart, permission: 'report:read' },
   { href: '/audit', label: 'Audit log', icon: ShieldCheck, permission: 'audit:read' },
   { href: '/settings', label: 'Settings', icon: Settings },
@@ -106,7 +116,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
       <div className="border-t p-4 text-xs text-muted-foreground">
-        {principal?.memberships.length ? `${principal.memberships.length} membership(s)` : 'No memberships'}
+        {principal?.memberships.length
+          ? `${principal.memberships.length} membership(s)`
+          : 'No memberships'}
       </div>
     </div>
   );

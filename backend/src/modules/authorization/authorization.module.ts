@@ -9,17 +9,7 @@ import { ContextsController } from './contexts.controller';
 @Global()
 @Module({
   controllers: [RolesController, ContextsController],
-  providers: [
-    AuthorizationService,
-    RolesService,
-    ResourceAuthorizationService,
-    ContextsService,
-  ],
-  exports: [
-    AuthorizationService,
-    RolesService,
-    ResourceAuthorizationService,
-    ContextsService,
-  ],
+  providers: [AuthorizationService, RolesService, ResourceAuthorizationService, ContextsService],
+  exports: [AuthorizationService, RolesService, ResourceAuthorizationService, ContextsService],
 })
 export class AuthorizationModule {}

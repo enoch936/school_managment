@@ -174,7 +174,14 @@ export async function listCampuses(schoolId: string) {
   return api.get<Campus[]>(`/schools/${schoolId}/campuses`);
 }
 
-export async function createCampus(data: { schoolId: string; name: string; code: string; address?: string; phone?: string; capacity?: number }) {
+export async function createCampus(data: {
+  schoolId: string;
+  name: string;
+  code: string;
+  address?: string;
+  phone?: string;
+  capacity?: number;
+}) {
   return api.post<Campus>('/campuses', data);
 }
 
@@ -190,8 +197,14 @@ export async function listCalendarEvents(schoolId: string) {
   return api.get<AcademicCalendarEvent[]>(`/schools/${schoolId}/calendar-events`);
 }
 
-export async function createCalendarEvent(schoolId: string, data: Omit<AcademicCalendarEvent, 'id' | 'schoolId'>) {
-  return api.post<AcademicCalendarEvent>(`/schools/${schoolId}/calendar-events`, { ...data, schoolId });
+export async function createCalendarEvent(
+  schoolId: string,
+  data: Omit<AcademicCalendarEvent, 'id' | 'schoolId'>,
+) {
+  return api.post<AcademicCalendarEvent>(`/schools/${schoolId}/calendar-events`, {
+    ...data,
+    schoolId,
+  });
 }
 
 export async function deleteCalendarEvent(id: string) {
@@ -202,15 +215,36 @@ export async function listGradingScales(schoolId: string) {
   return api.get<GradingScale[]>(`/schools/${schoolId}/grading-scales`);
 }
 
-export async function createGradingScale(schoolId: string, data: Omit<GradingScale, 'id' | 'schoolId'>) {
+export async function createGradingScale(
+  schoolId: string,
+  data: Omit<GradingScale, 'id' | 'schoolId'>,
+) {
   return api.post<GradingScale>(`/schools/${schoolId}/grading-scales`, { ...data, schoolId });
 }
 
-export async function listSchoolPolicies(schoolId: string, category?: string) {
-  return api.get<SchoolPolicy[]>(`/schools/${schoolId}/policies`, { query: category ? { category } : undefined });
+export async function updateGradingScale(
+  id: string,
+  data: Partial<Omit<GradingScale, 'id' | 'schoolId'>>,
+) {
+  return api.patch<GradingScale>(`/grading-scales/${id}`, data);
 }
 
-export async function upsertSchoolPolicy(schoolId: string, data: { category: string; key: string; name: string; value: Record<string, unknown>; description?: string }) {
+export async function listSchoolPolicies(schoolId: string, category?: string) {
+  return api.get<SchoolPolicy[]>(`/schools/${schoolId}/policies`, {
+    query: category ? { category } : undefined,
+  });
+}
+
+export async function upsertSchoolPolicy(
+  schoolId: string,
+  data: {
+    category: string;
+    key: string;
+    name: string;
+    value: Record<string, unknown>;
+    description?: string;
+  },
+) {
   return api.put<SchoolPolicy>(`/schools/${schoolId}/policies`, { ...data, schoolId });
 }
 
@@ -218,8 +252,14 @@ export async function listDocumentTemplates(schoolId: string) {
   return api.get<DocumentTemplate[]>(`/schools/${schoolId}/document-templates`);
 }
 
-export async function createDocumentTemplate(schoolId: string, data: Omit<DocumentTemplate, 'id' | 'schoolId'>) {
-  return api.post<DocumentTemplate>(`/schools/${schoolId}/document-templates`, { ...data, schoolId });
+export async function createDocumentTemplate(
+  schoolId: string,
+  data: Omit<DocumentTemplate, 'id' | 'schoolId'>,
+) {
+  return api.post<DocumentTemplate>(`/schools/${schoolId}/document-templates`, {
+    ...data,
+    schoolId,
+  });
 }
 
 export async function getTenantSubscription() {
@@ -244,4 +284,3 @@ export const schoolsApi = {
   create: (data: Parameters<typeof api.post>[1]) => api.post('/schools', data),
   update: updateSchool,
 };
-

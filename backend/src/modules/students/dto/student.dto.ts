@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { DocumentType, Gender, GuardianRelation, SensitivityLevel, StudentStatus } from '@prisma/client';
+import {
+  DocumentType,
+  Gender,
+  GuardianRelation,
+  SensitivityLevel,
+  StudentStatus,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,

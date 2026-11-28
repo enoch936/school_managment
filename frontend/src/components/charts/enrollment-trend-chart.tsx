@@ -40,7 +40,13 @@ export function EnrollmentTrendChart({
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-muted" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} width={32} />
+              <YAxis
+                allowDecimals={false}
+                tickLine={false}
+                axisLine={false}
+                fontSize={12}
+                width={32}
+              />
               <Tooltip
                 contentStyle={{
                   background: 'hsl(var(--popover))',

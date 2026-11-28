@@ -7,7 +7,13 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 describe('RolesService', () => {
   let service: RolesService;
   let prisma: {
-    role: { findMany: jest.Mock; findFirst: jest.Mock; create: jest.Mock; update: jest.Mock; delete: jest.Mock };
+    role: {
+      findMany: jest.Mock;
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      update: jest.Mock;
+      delete: jest.Mock;
+    };
     permission: { findMany: jest.Mock };
     rolePermission: { deleteMany: jest.Mock; createMany: jest.Mock };
     membership: { create: jest.Mock; findFirst: jest.Mock; delete: jest.Mock };
@@ -65,17 +71,19 @@ describe('RolesService', () => {
   it('should prevent modifying built-in system roles', async () => {
     prisma.role.findFirst.mockResolvedValue({ id: 'r-1', isSystem: true });
 
-    await expect(
-      service.updateCustomRole('org-1', 'r-1', { name: 'New Name' }),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.updateCustomRole('org-1', 'r-1', { name: 'New Name' })).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('should prevent deleting built-in system roles', async () => {
-    prisma.role.findFirst.mockResolvedValue({ id: 'r-1', isSystem: true, _count: { memberships: 0 } });
+    prisma.role.findFirst.mockResolvedValue({
+      id: 'r-1',
+      isSystem: true,
+      _count: { memberships: 0 },
+    });
 
-    await expect(
-      service.deleteCustomRole('org-1', 'r-1'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteCustomRole('org-1', 'r-1')).rejects.toThrow(ForbiddenException);
   });
 
   it('should successfully create custom role and invalidate org cache', async () => {

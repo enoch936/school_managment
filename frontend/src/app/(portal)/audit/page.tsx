@@ -8,7 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface AuditEvent {
   id: string;
@@ -29,7 +36,12 @@ export default function AuditPage() {
     queryKey: ['audit', { page, entityType, action }],
     queryFn: () =>
       apiRequestWithMeta<AuditEvent>('/audit', {
-        query: { page, pageSize: 25, entityType: entityType || undefined, action: action || undefined },
+        query: {
+          page,
+          pageSize: 25,
+          entityType: entityType || undefined,
+          action: action || undefined,
+        },
       }),
     placeholderData: (prev) => prev,
   });
@@ -41,7 +53,9 @@ export default function AuditPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-        <p className="text-sm text-muted-foreground">Immutable record of security-relevant activity.</p>
+        <p className="text-sm text-muted-foreground">
+          Immutable record of security-relevant activity.
+        </p>
       </div>
 
       <Card>
@@ -104,7 +118,9 @@ export default function AuditPage() {
                     <Badge variant="secondary">{event.action}</Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{event.entityType ?? '-'}</TableCell>
-                  <TableCell className="font-mono text-xs">{event.actorId?.slice(0, 8) ?? 'system'}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {event.actorId?.slice(0, 8) ?? 'system'}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{event.ip ?? '-'}</TableCell>
                 </TableRow>
               ))}
@@ -115,11 +131,21 @@ export default function AuditPage() {
 
       {meta && (
         <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" size="sm" disabled={!meta.hasPrevious} onClick={() => setPage((p) => p - 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!meta.hasPrevious}
+            onClick={() => setPage((p) => p - 1)}
+          >
             Previous
           </Button>
           <span className="text-sm text-muted-foreground">Page {meta.page}</span>
-          <Button variant="outline" size="sm" disabled={!meta.hasNext} onClick={() => setPage((p) => p + 1)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!meta.hasNext}
+            onClick={() => setPage((p) => p + 1)}
+          >
             Next
           </Button>
         </div>

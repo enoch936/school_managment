@@ -43,10 +43,7 @@ export class DisciplineHealthController {
 
   @Get('discipline-cases')
   @RequirePermissions(PERMISSIONS.DISCIPLINE_READ)
-  findAllCases(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() query: DisciplineQueryDto,
-  ) {
+  findAllCases(@ActiveTenant() tenant: TenantContext, @Query() query: DisciplineQueryDto) {
     return this.service.findAllDisciplineCases(tenant.organizationId, query);
   }
 

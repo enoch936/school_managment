@@ -9,7 +9,9 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -58,10 +60,7 @@ export class StudentsController {
   @Get('duplicates')
   @RequirePermissions(PERMISSIONS.STUDENT_MANAGE)
   @ApiOperation({ summary: 'Scan for potential duplicate student profiles' })
-  detectDuplicates(
-    @CurrentUser() principal: AuthPrincipal,
-    @Query('schoolId') schoolId?: string,
-  ) {
+  detectDuplicates(@CurrentUser() principal: AuthPrincipal, @Query('schoolId') schoolId?: string) {
     return this.students.detectDuplicates(principal, schoolId);
   }
 
@@ -101,10 +100,7 @@ export class StudentsController {
   @Get(':id')
   @RequirePermissions(PERMISSIONS.STUDENT_READ)
   @ApiOperation({ summary: 'Retrieve comprehensive student profile and history' })
-  findOne(
-    @CurrentUser() principal: AuthPrincipal,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  findOne(@CurrentUser() principal: AuthPrincipal, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.students.findOne(principal, id);
   }
 
@@ -124,10 +120,7 @@ export class StudentsController {
   @RequirePermissions(PERMISSIONS.STUDENT_MANAGE)
   @Audit('student.delete', 'Student')
   @ApiOperation({ summary: 'Soft-delete / archive a student record' })
-  remove(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  remove(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.students.softDelete(tenant.organizationId, id);
   }
 
@@ -198,6 +191,18 @@ export class StudentsController {
   // ---------------------------------------------------------------------------
   // ID Card & Documents
   // ---------------------------------------------------------------------------
+
+  @Get(':id/photo')
+  @RequirePermissions(PERMISSIONS.STUDENT_READ)
+  @ApiOperation({ summary: 'Redirect to a signed student photo URL' })
+  async studentPhoto(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() response: Response,
+  ) {
+    const result = await this.students.photoUrl(principal, id);
+    return response.redirect(result.url);
+  }
 
   @Get(':id/id-card')
   @RequirePermissions(PERMISSIONS.STUDENT_READ)

@@ -1,24 +1,11 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../common/constants/permissions';
 import { Audit } from '../audit/audit.decorator';
 import { RolesService } from './roles.service';
-import {
-  AssignMembershipDto,
-  CreateCustomRoleDto,
-  UpdateCustomRoleDto,
-} from './dto/role.dto';
+import { AssignMembershipDto, CreateCustomRoleDto, UpdateCustomRoleDto } from './dto/role.dto';
 
 @ApiTags('roles')
 @ApiBearerAuth()
@@ -41,10 +28,7 @@ export class RolesController {
   @Post('roles')
   @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @Audit('role.create', 'Role')
-  createCustomRole(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: CreateCustomRoleDto,
-  ) {
+  createCustomRole(@ActiveTenant() tenant: TenantContext, @Body() dto: CreateCustomRoleDto) {
     return this.rolesService.createCustomRole(tenant.organizationId, dto);
   }
 

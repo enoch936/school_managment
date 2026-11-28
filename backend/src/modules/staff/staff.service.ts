@@ -81,7 +81,8 @@ export class StaffService {
 
     const where: Prisma.StaffWhereInput = {
       deletedAt: null,
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.status ? { status: query.status } : {}),
       ...(query.search
         ? {
@@ -158,7 +159,8 @@ export class StaffService {
 
     const where: Prisma.TeacherWhereInput = {
       deletedAt: null,
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.status ? { status: query.status } : {}),
       ...(query.departmentId ? { departmentId: query.departmentId } : {}),
       ...(query.search

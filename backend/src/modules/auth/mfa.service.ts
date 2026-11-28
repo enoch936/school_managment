@@ -47,9 +47,7 @@ export class MfaService {
       throw new BadRequestException('Invalid verification code');
     }
 
-    const recoveryCodes = Array.from({ length: 10 }, () =>
-      randomBytes(5).toString('hex'),
-    );
+    const recoveryCodes = Array.from({ length: 10 }, () => randomBytes(5).toString('hex'));
 
     await this.prisma.mfaFactor.update({
       where: { id: factor.id },

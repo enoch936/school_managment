@@ -9,7 +9,13 @@ describe('AssignmentsService', () => {
   let service: AssignmentsService;
   let prisma: {
     school: { findFirst: jest.Mock; findMany: jest.Mock };
-    assignment: { findFirst: jest.Mock; create: jest.Mock; findMany: jest.Mock; count: jest.Mock; update: jest.Mock };
+    assignment: {
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      update: jest.Mock;
+    };
     submission: { upsert: jest.Mock; findFirst: jest.Mock; update: jest.Mock; findMany: jest.Mock };
   };
   let resourceAuth: {

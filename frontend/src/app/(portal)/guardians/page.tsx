@@ -148,7 +148,8 @@ export default function GuardiansPage() {
                       <div className="flex flex-wrap gap-1">
                         {g.students.map((sg, idx) => (
                           <Badge key={idx} variant="secondary" className="text-xs">
-                            {sg.student.firstName} {sg.student.lastName} ({sg.student.studentNumber})
+                            {sg.student.firstName} {sg.student.lastName} ({sg.student.studentNumber}
+                            )
                           </Badge>
                         ))}
                       </div>
@@ -192,13 +193,7 @@ export default function GuardiansPage() {
   );
 }
 
-function CreateGuardianForm({
-  schools,
-  onCreated,
-}: {
-  schools: School[];
-  onCreated: () => void;
-}) {
+function CreateGuardianForm({ schools, onCreated }: { schools: School[]; onCreated: () => void }) {
   const [schoolId, setSchoolId] = useState(schools[0]?.id ?? '');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -258,11 +253,21 @@ function CreateGuardianForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="g-phone">Phone number</Label>
-            <Input id="g-phone" placeholder="+251..." value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input
+              id="g-phone"
+              placeholder="+251..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="g-email">Email (optional)</Label>
-            <Input id="g-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Input
+              id="g-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="g-occ">Occupation</Label>

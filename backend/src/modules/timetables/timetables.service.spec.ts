@@ -7,7 +7,12 @@ describe('TimetablesService', () => {
   let service: TimetablesService;
   let prisma: {
     school: { findFirst: jest.Mock; findMany: jest.Mock };
-    timetableEntry: { findMany: jest.Mock; create: jest.Mock; findFirst: jest.Mock; delete: jest.Mock };
+    timetableEntry: {
+      findMany: jest.Mock;
+      create: jest.Mock;
+      findFirst: jest.Mock;
+      delete: jest.Mock;
+    };
   };
 
   beforeEach(async () => {
@@ -22,10 +27,7 @@ describe('TimetablesService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        TimetablesService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [TimetablesService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<TimetablesService>(TimetablesService);

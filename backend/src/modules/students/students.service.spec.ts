@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { StudentsService } from './students.service';
 import { PrismaService } from '../../database/prisma.service';
 import { ResourceAuthorizationService } from '../authorization/resource-authorization.service';
+import { STORAGE_SERVICE } from '../../infrastructure/storage/storage.interface';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 
@@ -105,6 +106,10 @@ describe('StudentsService', () => {
         StudentsService,
         { provide: PrismaService, useValue: prisma },
         { provide: ResourceAuthorizationService, useValue: resourceAuth },
+        {
+          provide: STORAGE_SERVICE,
+          useValue: { getSignedDownloadUrl: jest.fn().mockResolvedValue('/signed') },
+        },
       ],
     }).compile();
 
@@ -183,7 +188,11 @@ describe('StudentsService', () => {
 
   describe('enroll', () => {
     it('should enroll a student into an academic year and class and set status ACTIVE', async () => {
-      prisma.student.findFirst.mockResolvedValue({ id: 'stu-1', schoolId: 'school-1', studentNumber: 'STU-1' });
+      prisma.student.findFirst.mockResolvedValue({
+        id: 'stu-1',
+        schoolId: 'school-1',
+        studentNumber: 'STU-1',
+      });
       prisma.academicYear.findFirst.mockResolvedValue({ id: 'ay-2026' });
       prisma.class.findFirst.mockResolvedValue({ id: 'cls-10a' });
       prisma.enrollment.findUnique.mockResolvedValue(null);
@@ -218,9 +227,17 @@ describe('StudentsService', () => {
 
   describe('transfer', () => {
     it('should transfer student to another campus and log audit event', async () => {
-      prisma.student.findFirst.mockResolvedValue({ id: 'stu-1', schoolId: 'school-1', campusId: 'camp-1' });
+      prisma.student.findFirst.mockResolvedValue({
+        id: 'stu-1',
+        schoolId: 'school-1',
+        campusId: 'camp-1',
+      });
       prisma.campus.findFirst.mockResolvedValue({ id: 'camp-2', name: 'Branch Campus' });
-      prisma.student.update.mockResolvedValue({ id: 'stu-1', campusId: 'camp-2', status: 'ACTIVE' });
+      prisma.student.update.mockResolvedValue({
+        id: 'stu-1',
+        campusId: 'camp-2',
+        status: 'ACTIVE',
+      });
 
       const result = await service.transfer(mockPrincipal, 'stu-1', {
         targetCampusId: 'camp-2',
@@ -236,7 +253,11 @@ describe('StudentsService', () => {
     });
 
     it('should record external transfer and mark status TRANSFERRED', async () => {
-      prisma.student.findFirst.mockResolvedValue({ id: 'stu-1', schoolId: 'school-1', campusId: 'camp-1' });
+      prisma.student.findFirst.mockResolvedValue({
+        id: 'stu-1',
+        schoolId: 'school-1',
+        campusId: 'camp-1',
+      });
       prisma.student.update.mockResolvedValue({ id: 'stu-1', status: 'TRANSFERRED' });
 
       const result = await service.transfer(mockPrincipal, 'stu-1', {

@@ -164,15 +164,20 @@ export default function TransportPage() {
                   ))}
                 {!routesQuery.isLoading && routes.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canManage ? 6 : 5} className="py-10 text-center text-muted-foreground">
+                    <TableCell
+                      colSpan={canManage ? 6 : 5}
+                      className="py-10 text-center text-muted-foreground"
+                    >
                       No routes created yet.
                     </TableCell>
                   </TableRow>
                 )}
                 {routes.map((r) => {
-                  const capacity = r.vehicle?.capacity ?? 40;
+                  const capacity = r.vehicle?.capacity;
                   const assigned = r._count?.assignments ?? 0;
-                  const percent = Math.min(100, Math.round((assigned / capacity) * 100));
+                  const percent = capacity
+                    ? Math.min(100, Math.round((assigned / capacity) * 100))
+                    : 0;
 
                   return (
                     <TableRow key={r.id}>
@@ -201,7 +206,9 @@ export default function TransportPage() {
                       <TableCell>
                         <div className="space-y-1">
                           <div className="text-xs">
-                            {assigned} / {capacity} seats ({percent}%)
+                            {capacity
+                              ? `${assigned} / ${capacity} seats (${percent}%)`
+                              : `${assigned} assigned (capacity unavailable)`}
                           </div>
                           <div className="h-1.5 w-24 rounded-full bg-secondary overflow-hidden">
                             <div
@@ -211,7 +218,9 @@ export default function TransportPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>{r.feeMinor > 0 ? `${r.feeMinor / 100} ETB` : 'Included'}</TableCell>
+                      <TableCell>
+                        {r.feeMinor > 0 ? `${r.feeMinor / 100} ETB` : 'Included'}
+                      </TableCell>
                       {canManage && (
                         <TableCell className="text-right">
                           <Button variant="outline" size="sm" onClick={() => setAssigningRoute(r)}>
@@ -263,7 +272,9 @@ export default function TransportPage() {
                 )}
                 {vehicles.map((v) => (
                   <TableRow key={v.id}>
-                    <TableCell className="font-mono text-xs font-semibold">{v.plateNumber}</TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">
+                      {v.plateNumber}
+                    </TableCell>
                     <TableCell>{v.model ?? '-'}</TableCell>
                     <TableCell>{v.capacity} passengers</TableCell>
                     <TableCell>
@@ -325,17 +336,17 @@ function CreateVehicleForm({ onCreated }: { onCreated: () => void }) {
   });
   const schools = schoolsQuery.data ?? [];
 
-  const [schoolId, setSchoolId] = useState(schools[0]?.id ?? '');
+  const [schoolId, setSchoolId] = useState('');
   const [plateNumber, setPlateNumber] = useState('');
   const [model, setModel] = useState('');
-  const [capacity, setCapacity] = useState(40);
+  const [capacity, setCapacity] = useState(0);
   const [driverName, setDriverName] = useState('');
   const [driverPhone, setDriverPhone] = useState('');
 
   const mutation = useMutation({
     mutationFn: () =>
       api.post('/transport/vehicles', {
-        schoolId: schoolId || schools[0]?.id,
+        schoolId,
         plateNumber,
         model: model || undefined,
         capacity: Number(capacity),
@@ -349,7 +360,7 @@ function CreateVehicleForm({ onCreated }: { onCreated: () => void }) {
     onError: () => toast.error('Unable to register vehicle'),
   });
 
-  const disabled = !plateNumber || mutation.isPending;
+  const disabled = !schoolId || !plateNumber || !capacity || mutation.isPending;
 
   return (
     <Card>
@@ -366,6 +377,7 @@ function CreateVehicleForm({ onCreated }: { onCreated: () => void }) {
               value={schoolId}
               onChange={(e) => setSchoolId(e.target.value)}
             >
+              <option value="">Select school</option>
               {schools.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -375,23 +387,47 @@ function CreateVehicleForm({ onCreated }: { onCreated: () => void }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="v-plate">Plate Number</Label>
-            <Input id="v-plate" placeholder="e.g. 3-A12345" value={plateNumber} onChange={(e) => setPlateNumber(e.target.value)} />
+            <Input
+              id="v-plate"
+              placeholder="e.g. 3-A12345"
+              value={plateNumber}
+              onChange={(e) => setPlateNumber(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="v-model">Vehicle Model</Label>
-            <Input id="v-model" placeholder="e.g. Toyota Coaster" value={model} onChange={(e) => setModel(e.target.value)} />
+            <Input
+              id="v-model"
+              placeholder="e.g. Toyota Coaster"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="v-cap">Seating Capacity</Label>
-            <Input id="v-cap" type="number" min={1} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
+            <Input
+              id="v-cap"
+              type="number"
+              min={1}
+              value={capacity}
+              onChange={(e) => setCapacity(Number(e.target.value))}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="v-driver">Driver Name</Label>
-            <Input id="v-driver" value={driverName} onChange={(e) => setDriverName(e.target.value)} />
+            <Input
+              id="v-driver"
+              value={driverName}
+              onChange={(e) => setDriverName(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="v-phone">Driver Phone</Label>
-            <Input id="v-phone" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} />
+            <Input
+              id="v-phone"
+              value={driverPhone}
+              onChange={(e) => setDriverPhone(e.target.value)}
+            />
           </div>
         </div>
         <div className="mt-4 flex justify-end">
@@ -405,37 +441,31 @@ function CreateVehicleForm({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function CreateRouteForm({
-  vehicles,
-  onCreated,
-}: {
-  vehicles: Vehicle[];
-  onCreated: () => void;
-}) {
+function CreateRouteForm({ vehicles, onCreated }: { vehicles: Vehicle[]; onCreated: () => void }) {
   const schoolsQuery = useQuery({
     queryKey: ['schools'],
     queryFn: () => api.get<School[]>('/schools', { query: { pageSize: 50 } }),
   });
   const schools = schoolsQuery.data ?? [];
 
-  const [schoolId, setSchoolId] = useState(schools[0]?.id ?? '');
-  const [vehicleId, setVehicleId] = useState(vehicles[0]?.id ?? '');
+  const [schoolId, setSchoolId] = useState('');
+  const [vehicleId, setVehicleId] = useState('');
   const [name, setName] = useState('');
-  const [feeMajor, setFeeMajor] = useState(500); // 500 ETB
-  const [stop1, setStop1] = useState('Bole Medhanialem');
-  const [stop2, setStop2] = useState('Meskel Square');
+  const [feeMajor, setFeeMajor] = useState(0);
+  const [stop1, setStop1] = useState('');
+  const [stop2, setStop2] = useState('');
 
   const mutation = useMutation({
     mutationFn: () =>
       api.post('/transport/routes', {
-        schoolId: schoolId || schools[0]?.id,
+        schoolId,
         vehicleId: vehicleId || undefined,
         name,
         feeMinor: Math.round(Number(feeMajor) * 100),
         stops: [
           { name: stop1, sequence: 1 },
           { name: stop2, sequence: 2 },
-        ],
+        ].filter((stop) => stop.name.trim().length > 0),
       }),
     onSuccess: () => {
       toast.success('Route created');
@@ -444,7 +474,7 @@ function CreateRouteForm({
     onError: () => toast.error('Unable to create route'),
   });
 
-  const disabled = !name || mutation.isPending;
+  const disabled = !schoolId || !name || mutation.isPending;
 
   return (
     <Card>
@@ -461,6 +491,7 @@ function CreateRouteForm({
               value={schoolId}
               onChange={(e) => setSchoolId(e.target.value)}
             >
+              <option value="">Select school</option>
               {schools.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -470,7 +501,12 @@ function CreateRouteForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="r-name">Route Name</Label>
-            <Input id="r-name" placeholder="e.g. Route 1 - Bole Line" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              id="r-name"
+              placeholder="Route name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="r-veh">Assigned Vehicle</Label>
@@ -490,7 +526,12 @@ function CreateRouteForm({
           </div>
           <div className="space-y-2">
             <Label htmlFor="r-fee">Monthly Fee (ETB)</Label>
-            <Input id="r-fee" type="number" value={feeMajor} onChange={(e) => setFeeMajor(Number(e.target.value))} />
+            <Input
+              id="r-fee"
+              type="number"
+              value={feeMajor}
+              onChange={(e) => setFeeMajor(Number(e.target.value))}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="r-s1">Stop Point 1</Label>

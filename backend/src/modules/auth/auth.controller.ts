@@ -16,7 +16,10 @@ import type { Response } from 'express';
 import type { AppConfig } from '../../config/configuration';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { AuthenticatedRequest, AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
+import type {
+  AuthenticatedRequest,
+  AuthPrincipal,
+} from '../../common/interfaces/auth-principal.interface';
 import { AuthService, AuthResult } from './auth.service';
 import {
   ChangePasswordDto,

@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { randomBytes, createHash } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -166,7 +162,14 @@ export class AuthService {
     const user = await this.prisma.user
       .findFirst({
         where: { refreshTokens: { some: { tokenHash: this.hash(rawToken) } } },
-        select: { id: true, email: true, firstName: true, lastName: true, isPlatformAdmin: true, isActive: true },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          isPlatformAdmin: true,
+          isActive: true,
+        },
       })
       .catch(() => null);
     if (!user || !user.isActive) throw new UnauthorizedException('Invalid refresh token');
@@ -282,7 +285,14 @@ export class AuthService {
   }
 
   async principal(userId: string, organizationId: string | null, sessionId: string | null) {
-    const principal = await this.authorization.buildPrincipal(userId, organizationId, sessionId);
+    const principal = await this.authorization.buildPrincipal(
+      userId,
+      organizationId,
+      undefined,
+      undefined,
+      undefined,
+      sessionId,
+    );
     const profile = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {

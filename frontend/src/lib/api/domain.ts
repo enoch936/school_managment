@@ -1,10 +1,5 @@
 export type StudentStatus =
-  | 'APPLICANT'
-  | 'ACTIVE'
-  | 'TRANSFERRED'
-  | 'WITHDRAWN'
-  | 'GRADUATED'
-  | 'SUSPENDED';
+  'APPLICANT' | 'ACTIVE' | 'TRANSFERRED' | 'WITHDRAWN' | 'GRADUATED' | 'SUSPENDED';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'UNDISCLOSED';
 
@@ -271,7 +266,6 @@ export interface FinanceReport {
   collectionEfficiency: number;
   statusCounts: Record<string, number>;
 }
-
 
 export interface StaffMember {
   id: string;

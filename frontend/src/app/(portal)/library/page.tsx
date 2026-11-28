@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BookOpen, Plus, Search, ArrowUpRight, CheckCircle2, Loader2, Library as LibraryIcon } from 'lucide-react';
+import {
+  BookOpen,
+  Plus,
+  Search,
+  ArrowUpRight,
+  CheckCircle2,
+  Loader2,
+  Library as LibraryIcon,
+} from 'lucide-react';
 import { api, apiRequestWithMeta } from '@/lib/api/client';
 import type { Book, Loan, School, Student } from '@/lib/api/domain';
 import { useAuthStore } from '@/lib/auth/store';
@@ -141,7 +149,10 @@ export default function LibraryPage() {
               {meta ? `${meta.total} title${meta.total === 1 ? '' : 's'}` : 'Book Catalog'}
             </CardTitle>
             <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+              <Search
+                className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground"
+                aria-hidden
+              />
               <Input
                 className="pl-8 sm:w-64"
                 placeholder="Search title, author or ISBN"
@@ -177,7 +188,10 @@ export default function LibraryPage() {
                   ))}
                 {!booksQuery.isLoading && books.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canManage ? 6 : 5} className="py-10 text-center text-muted-foreground">
+                    <TableCell
+                      colSpan={canManage ? 6 : 5}
+                      className="py-10 text-center text-muted-foreground"
+                    >
                       No books found in catalog.
                     </TableCell>
                   </TableRow>
@@ -235,7 +249,10 @@ export default function LibraryPage() {
                   ))}
                 {!loansQuery.isLoading && loans.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canManage ? 6 : 5} className="py-10 text-center text-muted-foreground">
+                    <TableCell
+                      colSpan={canManage ? 6 : 5}
+                      className="py-10 text-center text-muted-foreground"
+                    >
                       No active loans currently.
                     </TableCell>
                   </TableRow>
@@ -318,17 +335,17 @@ function CreateBookForm({ onCreated }: { onCreated: () => void }) {
   });
   const schools = schoolsQuery.data ?? [];
 
-  const [schoolId, setSchoolId] = useState(schools[0]?.id ?? '');
+  const [schoolId, setSchoolId] = useState('');
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [isbn, setIsbn] = useState('');
-  const [category, setCategory] = useState('Science');
-  const [copiesCount, setCopiesCount] = useState(5);
+  const [category, setCategory] = useState('');
+  const [copiesCount, setCopiesCount] = useState(1);
 
   const mutation = useMutation({
     mutationFn: () =>
       api.post('/library/books', {
-        schoolId: schoolId || schools[0]?.id,
+        schoolId,
         title,
         author: author || undefined,
         isbn: isbn || undefined,
@@ -342,7 +359,7 @@ function CreateBookForm({ onCreated }: { onCreated: () => void }) {
     onError: () => toast.error('Unable to add book'),
   });
 
-  const disabled = !title || mutation.isPending;
+  const disabled = !schoolId || !title || mutation.isPending;
 
   return (
     <Card>
@@ -359,6 +376,7 @@ function CreateBookForm({ onCreated }: { onCreated: () => void }) {
               value={schoolId}
               onChange={(e) => setSchoolId(e.target.value)}
             >
+              <option value="">Select school</option>
               {schools.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -419,14 +437,14 @@ function CheckoutBookDialog({
   });
 
   const students = studentsQuery.data?.data ?? [];
-  const [studentId, setStudentId] = useState(students[0]?.id ?? '');
-  const [dueAt, setDueAt] = useState(new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 10));
+  const [studentId, setStudentId] = useState('');
+  const [dueAt, setDueAt] = useState('');
 
   const mutation = useMutation({
     mutationFn: () =>
       api.post('/library/loans', {
         bookId: book.id,
-        studentId: studentId || students[0]?.id,
+        studentId,
         dueAt,
       }),
     onSuccess: () => {
@@ -451,6 +469,7 @@ function CheckoutBookDialog({
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
             >
+              <option value="">Select student</option>
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.firstName} {s.lastName} ({s.studentNumber})
@@ -460,14 +479,22 @@ function CheckoutBookDialog({
           </div>
           <div className="space-y-2">
             <Label htmlFor="loan-due">Return Due Date</Label>
-            <Input id="loan-due" type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+            <Input
+              id="loan-due"
+              type="date"
+              value={dueAt}
+              onChange={(e) => setDueAt(e.target.value)}
+            />
           </div>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          <Button
+            disabled={!studentId || !dueAt || mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
             {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Confirm Loan
           </Button>

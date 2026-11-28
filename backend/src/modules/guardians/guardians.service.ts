@@ -3,7 +3,12 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DomainException, NotFoundException } from '../../common/exceptions/domain.exception';
 import { paginate } from '../../common/pagination/pagination.dto';
-import { CreateGuardianDto, GuardianQueryDto, LinkStudentDto, UpdateGuardianDto } from './dto/guardian.dto';
+import {
+  CreateGuardianDto,
+  GuardianQueryDto,
+  LinkStudentDto,
+  UpdateGuardianDto,
+} from './dto/guardian.dto';
 
 @Injectable()
 export class GuardiansService {
@@ -54,7 +59,8 @@ export class GuardiansService {
 
     const where: Prisma.GuardianWhereInput = {
       deletedAt: null,
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.search
         ? {
             OR: [

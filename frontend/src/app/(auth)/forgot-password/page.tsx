@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { api } from '@/lib/api/client';
+import { authApi } from '@/features/auth/api';
 import { ApiError } from '@/lib/api/types';
 
 const schema = z.object({ email: z.string().email('Enter a valid email address') });
@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await api.post('/auth/forgot-password', values);
+      await authApi.forgotPassword(values.email);
       setSent(true);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : 'Unable to send reset link');

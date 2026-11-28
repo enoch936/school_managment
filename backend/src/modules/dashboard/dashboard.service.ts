@@ -11,31 +11,27 @@ export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
   async overview(organizationId: string) {
-    const [
-      students,
-      activeStudents,
-      teachers,
-      classes,
-      schools,
-      outstanding,
-      collected,
-    ] = await this.prisma.$transaction([
-      this.prisma.student.count({ where: { school: { organizationId }, deletedAt: null } }),
-      this.prisma.student.count({
-        where: { school: { organizationId }, deletedAt: null, status: 'ACTIVE' },
-      }),
-      this.prisma.teacher.count({ where: { school: { organizationId }, deletedAt: null } }),
-      this.prisma.class.count({ where: { school: { organizationId }, deletedAt: null } }),
-      this.prisma.school.count({ where: { organizationId, deletedAt: null } }),
-      this.prisma.invoice.aggregate({
-        where: { school: { organizationId }, status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] } },
-        _sum: { balanceMinor: true },
-      }),
-      this.prisma.payment.aggregate({
-        where: { school: { organizationId }, status: 'SUCCEEDED' },
-        _sum: { amountMinor: true },
-      }),
-    ]);
+    const [students, activeStudents, teachers, classes, schools, outstanding, collected] =
+      await this.prisma.$transaction([
+        this.prisma.student.count({ where: { school: { organizationId }, deletedAt: null } }),
+        this.prisma.student.count({
+          where: { school: { organizationId }, deletedAt: null, status: 'ACTIVE' },
+        }),
+        this.prisma.teacher.count({ where: { school: { organizationId }, deletedAt: null } }),
+        this.prisma.class.count({ where: { school: { organizationId }, deletedAt: null } }),
+        this.prisma.school.count({ where: { organizationId, deletedAt: null } }),
+        this.prisma.invoice.aggregate({
+          where: {
+            school: { organizationId },
+            status: { in: ['ISSUED', 'PARTIALLY_PAID', 'OVERDUE'] },
+          },
+          _sum: { balanceMinor: true },
+        }),
+        this.prisma.payment.aggregate({
+          where: { school: { organizationId }, status: 'SUCCEEDED' },
+          _sum: { amountMinor: true },
+        }),
+      ]);
 
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);

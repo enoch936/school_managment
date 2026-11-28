@@ -22,7 +22,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-const STATUS_VARIANTS: Record<string, 'default' | 'success' | 'warning' | 'secondary' | 'destructive'> = {
+const STATUS_VARIANTS: Record<
+  string,
+  'default' | 'success' | 'warning' | 'secondary' | 'destructive'
+> = {
   DRAFT: 'secondary',
   SCHEDULED: 'warning',
   PUBLISHED: 'default',
@@ -139,7 +142,10 @@ export default function ExaminationsPage() {
                 ))}
               {!query.isLoading && rows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={canPublish ? 7 : 6} className="py-10 text-center text-muted-foreground">
+                  <TableCell
+                    colSpan={canPublish ? 7 : 6}
+                    className="py-10 text-center text-muted-foreground"
+                  >
                     No examinations scheduled.
                   </TableCell>
                 </TableRow>

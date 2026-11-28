@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
@@ -21,28 +15,19 @@ export class ReportsController {
 
   @Get('enrollment')
   @RequirePermissions(PERMISSIONS.REPORT_READ)
-  getEnrollment(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() filter: ReportFilterDto,
-  ) {
+  getEnrollment(@ActiveTenant() tenant: TenantContext, @Query() filter: ReportFilterDto) {
     return this.reports.getEnrollmentReport(tenant.organizationId, filter);
   }
 
   @Get('attendance')
   @RequirePermissions(PERMISSIONS.REPORT_READ)
-  getAttendance(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() filter: ReportFilterDto,
-  ) {
+  getAttendance(@ActiveTenant() tenant: TenantContext, @Query() filter: ReportFilterDto) {
     return this.reports.getAttendanceReport(tenant.organizationId, filter);
   }
 
   @Get('finance')
   @RequirePermissions(PERMISSIONS.REPORT_READ)
-  getFinance(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() filter: ReportFilterDto,
-  ) {
+  getFinance(@ActiveTenant() tenant: TenantContext, @Query() filter: ReportFilterDto) {
     return this.reports.getFinanceReport(tenant.organizationId, filter);
   }
 

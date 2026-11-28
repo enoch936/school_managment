@@ -3,13 +3,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  Download,
-  Users,
-  CalendarCheck,
-  CreditCard,
-} from 'lucide-react';
+import { Download, Users, CalendarCheck, CreditCard } from 'lucide-react';
 import { api } from '@/lib/api/client';
+import { downloadBlob } from '@/lib/api/download';
 import type { AttendanceReport, EnrollmentReport, FinanceReport } from '@/lib/api/domain';
 import { useAuthStore } from '@/lib/auth/store';
 import { Button } from '@/components/ui/button';
@@ -52,9 +48,13 @@ export default function ReportsPage() {
     enabled: activeTab === 'finance',
   });
 
-  const handleExport = (type: 'students' | 'invoices' | 'attendance') => {
-    toast.info(`Preparing ${type} CSV export...`);
-    window.open(`/api/v1/reports/export/${type}`, '_blank');
+  const handleExport = async (type: 'students' | 'invoices' | 'attendance') => {
+    try {
+      await downloadBlob(`/reports/export/${type}`, { filename: `${type}-export.csv` });
+      toast.success(`${type} CSV downloaded`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Unable to export ${type}`);
+    }
   };
 
   const enrollment = enrollmentQuery.data;
@@ -76,8 +76,12 @@ export default function ReportsPage() {
               variant="outline"
               size="sm"
               onClick={() =>
-                handleExport(
-                  activeTab === 'enrollment' ? 'students' : activeTab === 'finance' ? 'invoices' : 'attendance',
+                void handleExport(
+                  activeTab === 'enrollment'
+                    ? 'students'
+                    : activeTab === 'finance'
+                      ? 'invoices'
+                      : 'attendance',
                 )
               }
             >
@@ -137,7 +141,9 @@ export default function ReportsPage() {
                   <div className="space-y-1 text-sm">
                     {Object.entries(enrollment.byGender).map(([gender, count]) => (
                       <div key={gender} className="flex justify-between">
-                        <span className="capitalize text-muted-foreground">{gender.toLowerCase()}:</span>
+                        <span className="capitalize text-muted-foreground">
+                          {gender.toLowerCase()}:
+                        </span>
                         <span className="font-semibold">{count}</span>
                       </div>
                     ))}
@@ -157,8 +163,12 @@ export default function ReportsPage() {
                   <div className="space-y-1 text-sm">
                     {Object.entries(enrollment.byStatus).map(([status, count]) => (
                       <div key={status} className="flex justify-between">
-                        <span className="capitalize text-muted-foreground">{status.toLowerCase()}:</span>
-                        <Badge variant={status === 'ACTIVE' ? 'success' : 'secondary'}>{count}</Badge>
+                        <span className="capitalize text-muted-foreground">
+                          {status.toLowerCase()}:
+                        </span>
+                        <Badge variant={status === 'ACTIVE' ? 'success' : 'secondary'}>
+                          {count}
+                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -224,7 +234,11 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-4xl font-extrabold text-primary">
-                  {attendance ? `${attendance.attendanceRate}%` : <Skeleton className="h-10 w-24" />}
+                  {attendance ? (
+                    `${attendance.attendanceRate}%`
+                  ) : (
+                    <Skeleton className="h-10 w-24" />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
                   Based on {attendance ? attendance.totalRecords : 0} attendance marks
@@ -282,7 +296,11 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {finance ? `${(finance.totalInvoicedMinor / 100).toLocaleString()} ${finance.currency}` : <Skeleton className="h-8 w-28" />}
+                  {finance ? (
+                    `${(finance.totalInvoicedMinor / 100).toLocaleString()} ${finance.currency}`
+                  ) : (
+                    <Skeleton className="h-8 w-28" />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">Total revenue generated</p>
               </CardContent>
@@ -294,10 +312,16 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-emerald-600">
-                  {finance ? `${(finance.totalCollectedMinor / 100).toLocaleString()} ${finance.currency}` : <Skeleton className="h-8 w-28" />}
+                  {finance ? (
+                    `${(finance.totalCollectedMinor / 100).toLocaleString()} ${finance.currency}`
+                  ) : (
+                    <Skeleton className="h-8 w-28" />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {finance ? `${finance.collectionEfficiency}% realized efficiency` : 'Calculating...'}
+                  {finance
+                    ? `${finance.collectionEfficiency}% realized efficiency`
+                    : 'Calculating...'}
                 </p>
               </CardContent>
             </Card>
@@ -308,7 +332,11 @@ export default function ReportsPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold text-amber-600">
-                  {finance ? `${(finance.totalOutstandingMinor / 100).toLocaleString()} ${finance.currency}` : <Skeleton className="h-8 w-28" />}
+                  {finance ? (
+                    `${(finance.totalOutstandingMinor / 100).toLocaleString()} ${finance.currency}`
+                  ) : (
+                    <Skeleton className="h-8 w-28" />
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">Pending payments</p>
               </CardContent>

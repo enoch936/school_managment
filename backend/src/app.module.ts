@@ -15,6 +15,7 @@ import { DatabaseModule } from './database/database.module';
 import { CacheModule } from './infrastructure/cache/cache.module';
 import { EmailModule } from './infrastructure/email/email.module';
 import { StorageModule } from './infrastructure/storage/storage.module';
+import { QueueModule } from './infrastructure/queue/queue.module';
 import { AuthorizationModule } from './modules/authorization/authorization.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuditInterceptor } from './modules/audit/audit.interceptor';
@@ -38,6 +39,12 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { HealthModule } from './health/health.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { AdmissionsModule } from './modules/admissions/admissions.module';
+import { DocumentsModule } from './modules/documents/documents.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { PayrollModule } from './modules/payroll/payroll.module';
+import { CommunicationModule } from './modules/communication/communication.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 
 @Module({
   imports: [
@@ -107,6 +114,13 @@ import { MonitoringModule } from './modules/monitoring/monitoring.module';
     NotificationsModule,
     HealthModule,
     MonitoringModule,
+    QueueModule,
+    AdmissionsModule,
+    DocumentsModule,
+    InventoryModule,
+    PayrollModule,
+    CommunicationModule,
+    JobsModule,
   ],
   providers: [
     {

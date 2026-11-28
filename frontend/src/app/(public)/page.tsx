@@ -29,7 +29,8 @@ const features = [
   {
     icon: BarChart3,
     title: 'Finance & reports',
-    description: 'Fee structures, invoices, payments, and exportable financial and academic reports.',
+    description:
+      'Fee structures, invoices, payments, and exportable financial and academic reports.',
   },
   {
     icon: GraduationCap,
@@ -71,8 +72,8 @@ export default function LandingPage() {
               Run your entire school from one secure platform
             </h1>
             <p className="max-w-xl text-lg text-muted-foreground">
-              Admissions, academics, attendance, examinations, finance, and communication — built for
-              multi-campus institutions that need reliability, security, and clear reporting.
+              Admissions, academics, attendance, examinations, finance, and communication — built
+              for multi-campus institutions that need reliability, security, and clear reporting.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg">

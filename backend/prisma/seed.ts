@@ -16,83 +16,216 @@ const P = PERMISSIONS;
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   [ROLE_KEYS.PLATFORM_SUPER_ADMIN]: ALL_PERMISSIONS,
   [ROLE_KEYS.SCHOOL_OWNER]: ALL_PERMISSIONS,
-  [ROLE_KEYS.SCHOOL_ADMIN]: ALL_PERMISSIONS.filter(
-    (p) => p !== PERMISSIONS.PLATFORM_MANAGE,
-  ),
+  [ROLE_KEYS.SCHOOL_ADMIN]: ALL_PERMISSIONS.filter((p) => p !== PERMISSIONS.PLATFORM_MANAGE),
   [ROLE_KEYS.CAMPUS_ADMIN]: [
-    P.SCHOOL_READ, P.CAMPUS_READ, P.CAMPUS_MANAGE, P.USER_READ,
-    P.ACADEMIC_YEAR_READ, P.CLASS_READ, P.CLASS_MANAGE, P.SUBJECT_READ,
-    P.STUDENT_READ, P.STUDENT_MANAGE, P.GUARDIAN_READ, P.GUARDIAN_MANAGE,
-    P.TEACHER_READ, P.TEACHER_MANAGE, P.STAFF_READ, P.ATTENDANCE_READ,
-    P.ATTENDANCE_RECORD, P.ATTENDANCE_APPROVE, P.ASSIGNMENT_READ, P.EXAM_READ,
-    P.GRADE_READ, P.GRADE_MANAGE, P.ANNOUNCEMENT_READ, P.ANNOUNCEMENT_MANAGE,
-    P.REPORT_READ, P.DOCUMENT_READ, P.DOCUMENT_MANAGE,
+    P.SCHOOL_READ,
+    P.CAMPUS_READ,
+    P.CAMPUS_MANAGE,
+    P.USER_READ,
+    P.ACADEMIC_YEAR_READ,
+    P.CLASS_READ,
+    P.CLASS_MANAGE,
+    P.SUBJECT_READ,
+    P.STUDENT_READ,
+    P.STUDENT_MANAGE,
+    P.GUARDIAN_READ,
+    P.GUARDIAN_MANAGE,
+    P.TEACHER_READ,
+    P.TEACHER_MANAGE,
+    P.STAFF_READ,
+    P.ATTENDANCE_READ,
+    P.ATTENDANCE_RECORD,
+    P.ATTENDANCE_APPROVE,
+    P.ASSIGNMENT_READ,
+    P.EXAM_READ,
+    P.GRADE_READ,
+    P.GRADE_MANAGE,
+    P.ANNOUNCEMENT_READ,
+    P.ANNOUNCEMENT_MANAGE,
+    P.REPORT_READ,
+    P.DOCUMENT_READ,
+    P.DOCUMENT_MANAGE,
   ],
   [ROLE_KEYS.PRINCIPAL]: [
-    P.SCHOOL_READ, P.CAMPUS_READ, P.USER_READ, P.ACADEMIC_YEAR_READ,
-    P.ACADEMIC_YEAR_MANAGE, P.CLASS_READ, P.CLASS_MANAGE, P.SUBJECT_READ,
-    P.SUBJECT_MANAGE, P.TIMETABLE_READ, P.TIMETABLE_MANAGE, P.STUDENT_READ,
-    P.GUARDIAN_READ, P.TEACHER_READ, P.TEACHER_MANAGE, P.STAFF_READ,
-    P.ATTENDANCE_READ, P.ATTENDANCE_APPROVE, P.ASSIGNMENT_READ, P.EXAM_READ,
-    P.EXAM_MANAGE, P.GRADE_READ, P.GRADE_MANAGE, P.GRADE_PUBLISH,
-    P.DISCIPLINE_READ, P.DISCIPLINE_MANAGE, P.ANNOUNCEMENT_READ,
-    P.ANNOUNCEMENT_MANAGE, P.REPORT_READ, P.REPORT_EXPORT, P.DOCUMENT_READ,
+    P.SCHOOL_READ,
+    P.CAMPUS_READ,
+    P.USER_READ,
+    P.ACADEMIC_YEAR_READ,
+    P.ACADEMIC_YEAR_MANAGE,
+    P.ACADEMIC_YEAR_OVERRIDE,
+    P.CLASS_READ,
+    P.CLASS_MANAGE,
+    P.SUBJECT_READ,
+    P.SUBJECT_MANAGE,
+    P.TIMETABLE_READ,
+    P.TIMETABLE_MANAGE,
+    P.STUDENT_READ,
+    P.GUARDIAN_READ,
+    P.TEACHER_READ,
+    P.TEACHER_MANAGE,
+    P.STAFF_READ,
+    P.ATTENDANCE_READ,
+    P.ATTENDANCE_APPROVE,
+    P.ASSIGNMENT_READ,
+    P.EXAM_READ,
+    P.EXAM_MANAGE,
+    P.GRADE_READ,
+    P.GRADE_MANAGE,
+    P.GRADE_PUBLISH,
+    P.DISCIPLINE_READ,
+    P.DISCIPLINE_MANAGE,
+    P.ANNOUNCEMENT_READ,
+    P.ANNOUNCEMENT_MANAGE,
+    P.REPORT_READ,
+    P.REPORT_EXPORT,
+    P.DOCUMENT_READ,
   ],
   [ROLE_KEYS.VICE_PRINCIPAL]: [
-    P.SCHOOL_READ, P.CAMPUS_READ, P.USER_READ, P.ACADEMIC_YEAR_READ,
-    P.CLASS_READ, P.CLASS_MANAGE, P.SUBJECT_READ,
-    P.TIMETABLE_READ, P.TIMETABLE_MANAGE, P.STUDENT_READ,
-    P.GUARDIAN_READ, P.TEACHER_READ, P.STAFF_READ,
-    P.ATTENDANCE_READ, P.ATTENDANCE_APPROVE, P.ASSIGNMENT_READ, P.EXAM_READ,
-    P.EXAM_MANAGE, P.GRADE_READ, P.GRADE_MANAGE,
-    P.DISCIPLINE_READ, P.DISCIPLINE_MANAGE, P.ANNOUNCEMENT_READ,
-    P.REPORT_READ, P.DOCUMENT_READ,
+    P.SCHOOL_READ,
+    P.CAMPUS_READ,
+    P.USER_READ,
+    P.ACADEMIC_YEAR_READ,
+    P.ACADEMIC_YEAR_OVERRIDE,
+    P.CLASS_READ,
+    P.CLASS_MANAGE,
+    P.SUBJECT_READ,
+    P.TIMETABLE_READ,
+    P.TIMETABLE_MANAGE,
+    P.STUDENT_READ,
+    P.GUARDIAN_READ,
+    P.TEACHER_READ,
+    P.STAFF_READ,
+    P.ATTENDANCE_READ,
+    P.ATTENDANCE_APPROVE,
+    P.ASSIGNMENT_READ,
+    P.EXAM_READ,
+    P.EXAM_MANAGE,
+    P.GRADE_READ,
+    P.GRADE_MANAGE,
+    P.DISCIPLINE_READ,
+    P.DISCIPLINE_MANAGE,
+    P.ANNOUNCEMENT_READ,
+    P.REPORT_READ,
+    P.DOCUMENT_READ,
   ],
   [ROLE_KEYS.REGISTRAR]: [
-    P.SCHOOL_READ, P.USER_READ, P.STUDENT_READ, P.STUDENT_MANAGE,
-    P.GUARDIAN_READ, P.GUARDIAN_MANAGE, P.CLASS_READ, P.CLASS_MANAGE,
-    P.ACADEMIC_YEAR_READ, P.REPORT_READ, P.REPORT_EXPORT, P.DOCUMENT_READ,
+    P.SCHOOL_READ,
+    P.USER_READ,
+    P.STUDENT_READ,
+    P.STUDENT_MANAGE,
+    P.GUARDIAN_READ,
+    P.GUARDIAN_MANAGE,
+    P.CLASS_READ,
+    P.CLASS_MANAGE,
+    P.ACADEMIC_YEAR_READ,
+    P.ADMISSION_READ,
+    P.ADMISSION_MANAGE,
+    P.REPORT_READ,
+    P.REPORT_EXPORT,
+    P.DOCUMENT_READ,
     P.DOCUMENT_MANAGE,
   ],
   [ROLE_KEYS.ADMISSIONS_OFFICER]: [
-    P.STUDENT_READ, P.STUDENT_MANAGE, P.GUARDIAN_READ, P.GUARDIAN_MANAGE,
-    P.REPORT_READ, P.DOCUMENT_READ,
+    P.STUDENT_READ,
+    P.STUDENT_MANAGE,
+    P.GUARDIAN_READ,
+    P.GUARDIAN_MANAGE,
+    P.ADMISSION_READ,
+    P.ADMISSION_MANAGE,
+    P.REPORT_READ,
+    P.DOCUMENT_READ,
   ],
   [ROLE_KEYS.ACADEMIC_COORDINATOR]: [
-    P.ACADEMIC_YEAR_READ, P.CLASS_READ, P.CLASS_MANAGE, P.SUBJECT_READ,
-    P.SUBJECT_MANAGE, P.TIMETABLE_READ, P.TIMETABLE_MANAGE, P.ASSIGNMENT_READ,
-    P.EXAM_READ, P.EXAM_MANAGE, P.GRADE_READ, P.REPORT_READ,
+    P.ACADEMIC_YEAR_READ,
+    P.CLASS_READ,
+    P.CLASS_MANAGE,
+    P.SUBJECT_READ,
+    P.SUBJECT_MANAGE,
+    P.TIMETABLE_READ,
+    P.TIMETABLE_MANAGE,
+    P.ASSIGNMENT_READ,
+    P.EXAM_READ,
+    P.EXAM_MANAGE,
+    P.GRADE_READ,
+    P.REPORT_READ,
   ],
   [ROLE_KEYS.DEPARTMENT_HEAD]: [
-    P.SUBJECT_READ, P.SUBJECT_MANAGE, P.TEACHER_READ, P.TEACHER_MANAGE,
-    P.ASSIGNMENT_READ, P.EXAM_READ, P.GRADE_READ, P.REPORT_READ,
+    P.SUBJECT_READ,
+    P.SUBJECT_MANAGE,
+    P.TEACHER_READ,
+    P.TEACHER_MANAGE,
+    P.ASSIGNMENT_READ,
+    P.EXAM_READ,
+    P.GRADE_READ,
+    P.REPORT_READ,
   ],
   [ROLE_KEYS.TEACHER]: [
-    P.STUDENT_READ, P.CLASS_READ, P.SUBJECT_READ, P.TIMETABLE_READ,
-    P.ATTENDANCE_READ, P.ATTENDANCE_RECORD, P.ASSIGNMENT_READ,
-    P.ASSIGNMENT_MANAGE, P.EXAM_READ, P.EXAM_MANAGE, P.GRADE_READ,
+    P.STUDENT_READ,
+    P.CLASS_READ,
+    P.SUBJECT_READ,
+    P.TIMETABLE_READ,
+    P.ATTENDANCE_READ,
+    P.ATTENDANCE_RECORD,
+    P.ASSIGNMENT_READ,
+    P.ASSIGNMENT_MANAGE,
+    P.EXAM_READ,
+    P.EXAM_MANAGE,
+    P.GRADE_READ,
     P.GRADE_MANAGE,
   ],
   [ROLE_KEYS.ASSISTANT_TEACHER]: [
-    P.STUDENT_READ, P.CLASS_READ, P.SUBJECT_READ, P.TIMETABLE_READ,
-    P.ATTENDANCE_READ, P.ATTENDANCE_RECORD, P.ASSIGNMENT_READ, P.GRADE_READ,
+    P.STUDENT_READ,
+    P.CLASS_READ,
+    P.SUBJECT_READ,
+    P.TIMETABLE_READ,
+    P.ATTENDANCE_READ,
+    P.ATTENDANCE_RECORD,
+    P.ASSIGNMENT_READ,
+    P.GRADE_READ,
   ],
   [ROLE_KEYS.STUDENT]: [P.ASSIGNMENT_READ, P.GRADE_READ, P.ANNOUNCEMENT_READ],
   [ROLE_KEYS.PARENT]: [P.GRADE_READ, P.ATTENDANCE_READ, P.INVOICE_READ, P.ANNOUNCEMENT_READ],
   [ROLE_KEYS.ACCOUNTANT]: [
-    P.FEE_READ, P.FEE_MANAGE, P.INVOICE_READ, P.INVOICE_MANAGE, P.PAYMENT_READ,
-    P.PAYMENT_MANAGE, P.STUDENT_READ, P.REPORT_READ, P.REPORT_EXPORT,
+    P.FEE_READ,
+    P.FEE_MANAGE,
+    P.INVOICE_READ,
+    P.INVOICE_MANAGE,
+    P.PAYMENT_READ,
+    P.PAYMENT_MANAGE,
+    P.STUDENT_READ,
+    P.REPORT_READ,
+    P.REPORT_EXPORT,
   ],
   [ROLE_KEYS.CASHIER]: [P.INVOICE_READ, P.PAYMENT_READ, P.PAYMENT_MANAGE, P.STUDENT_READ],
-  [ROLE_KEYS.HR_MANAGER]: [P.USER_READ, P.USER_MANAGE, P.STAFF_READ, P.STAFF_MANAGE, P.TEACHER_READ, P.REPORT_READ],
-  [ROLE_KEYS.PAYROLL_OFFICER]: [P.STAFF_READ, P.REPORT_READ],
+  [ROLE_KEYS.HR_MANAGER]: [
+    P.USER_READ,
+    P.USER_MANAGE,
+    P.STAFF_READ,
+    P.STAFF_MANAGE,
+    P.TEACHER_READ,
+    P.REPORT_READ,
+  ],
+  [ROLE_KEYS.PAYROLL_OFFICER]: [P.STAFF_READ, P.PAYROLL_READ, P.PAYROLL_MANAGE, P.REPORT_READ],
   [ROLE_KEYS.LIBRARIAN]: [P.LIBRARY_READ, P.LIBRARY_MANAGE, P.STUDENT_READ],
   [ROLE_KEYS.TRANSPORT_MANAGER]: [P.TRANSPORT_READ, P.TRANSPORT_MANAGE, P.STUDENT_READ],
   [ROLE_KEYS.NURSE]: [P.HEALTH_READ, P.HEALTH_MANAGE, P.STUDENT_READ],
   [ROLE_KEYS.COUNSELOR]: [P.HEALTH_READ, P.DISCIPLINE_READ, P.STUDENT_READ],
-  [ROLE_KEYS.EXAM_OFFICER]: [P.EXAM_READ, P.EXAM_MANAGE, P.GRADE_READ, P.GRADE_MANAGE, P.GRADE_PUBLISH, P.REPORT_READ],
+  [ROLE_KEYS.EXAM_OFFICER]: [
+    P.EXAM_READ,
+    P.EXAM_MANAGE,
+    P.GRADE_READ,
+    P.GRADE_MANAGE,
+    P.GRADE_PUBLISH,
+    P.REPORT_READ,
+  ],
   [ROLE_KEYS.IT_SUPPORT]: [P.USER_READ, P.ROLE_READ, P.AUDIT_READ],
-  [ROLE_KEYS.AUDITOR]: [P.AUDIT_READ, P.REPORT_READ, P.STUDENT_READ, P.INVOICE_READ, P.PAYMENT_READ],
+  [ROLE_KEYS.AUDITOR]: [
+    P.AUDIT_READ,
+    P.REPORT_READ,
+    P.STUDENT_READ,
+    P.INVOICE_READ,
+    P.PAYMENT_READ,
+  ],
 };
 
 async function main(): Promise<void> {
@@ -110,18 +243,20 @@ async function main(): Promise<void> {
   console.log('Seeding system roles...');
   const roleIdByKey = new Map<string, string>();
   for (const key of Object.values(ROLE_KEYS)) {
-    const role = await prisma.role.upsert({
-      where: { organizationId_key: { organizationId: null as unknown as string, key } },
-      update: { name: ROLE_NAMES[key] ?? key, isSystem: true },
-      create: { organizationId: null, key, name: ROLE_NAMES[key] ?? key, isSystem: true },
-    }).catch(async () => {
-      // Prisma cannot use null in a unique-where for composite; fall back to findFirst.
-      const existing = await prisma.role.findFirst({ where: { organizationId: null, key } });
-      if (existing) return existing;
-      return prisma.role.create({
-        data: { organizationId: null, key, name: ROLE_NAMES[key] ?? key, isSystem: true },
+    const role = await prisma.role
+      .upsert({
+        where: { organizationId_key: { organizationId: null as unknown as string, key } },
+        update: { name: ROLE_NAMES[key] ?? key, isSystem: true },
+        create: { organizationId: null, key, name: ROLE_NAMES[key] ?? key, isSystem: true },
+      })
+      .catch(async () => {
+        // Prisma cannot use null in a unique-where for composite; fall back to findFirst.
+        const existing = await prisma.role.findFirst({ where: { organizationId: null, key } });
+        if (existing) return existing;
+        return prisma.role.create({
+          data: { organizationId: null, key, name: ROLE_NAMES[key] ?? key, isSystem: true },
+        });
       });
-    });
     roleIdByKey.set(key, role.id);
   }
 
@@ -177,40 +312,42 @@ async function main(): Promise<void> {
   });
 
   const ownerRoleId = roleIdByKey.get(ROLE_KEYS.SCHOOL_OWNER)!;
-  await prisma.membership.upsert({
-    where: {
-      userId_organizationId_schoolId_campusId_roleId: {
-        userId: admin.id,
-        organizationId: org.id,
-        schoolId: null as unknown as string,
-        campusId: null as unknown as string,
-        roleId: ownerRoleId,
-      },
-    },
-    update: {},
-    create: {
-      userId: admin.id,
-      organizationId: org.id,
-      roleId: ownerRoleId,
-      status: 'ACTIVE',
-      isPrimary: true,
-    },
-  }).catch(async () => {
-    const existing = await prisma.membership.findFirst({
-      where: { userId: admin.id, organizationId: org.id },
-    });
-    if (!existing) {
-      await prisma.membership.create({
-        data: {
+  await prisma.membership
+    .upsert({
+      where: {
+        userId_organizationId_schoolId_campusId_roleId: {
           userId: admin.id,
           organizationId: org.id,
+          schoolId: null as unknown as string,
+          campusId: null as unknown as string,
           roleId: ownerRoleId,
-          status: 'ACTIVE',
-          isPrimary: true,
         },
+      },
+      update: {},
+      create: {
+        userId: admin.id,
+        organizationId: org.id,
+        roleId: ownerRoleId,
+        status: 'ACTIVE',
+        isPrimary: true,
+      },
+    })
+    .catch(async () => {
+      const existing = await prisma.membership.findFirst({
+        where: { userId: admin.id, organizationId: org.id },
       });
-    }
-  });
+      if (!existing) {
+        await prisma.membership.create({
+          data: {
+            userId: admin.id,
+            organizationId: org.id,
+            roleId: ownerRoleId,
+            status: 'ACTIVE',
+            isPrimary: true,
+          },
+        });
+      }
+    });
 
   const school = await prisma.school.upsert({
     where: { organizationId_code: { organizationId: org.id, code: 'BFA' } },
@@ -289,7 +426,18 @@ async function main(): Promise<void> {
   }
 
   console.log('Seeding demo students and guardians...');
-  const firstNames = ['Abel', 'Sara', 'Dawit', 'Hana', 'Yonas', 'Marta', 'Kebede', 'Liya', 'Samuel', 'Bethlehem'];
+  const firstNames = [
+    'Abel',
+    'Sara',
+    'Dawit',
+    'Hana',
+    'Yonas',
+    'Marta',
+    'Kebede',
+    'Liya',
+    'Samuel',
+    'Bethlehem',
+  ];
   const lastNames = ['Tesfaye', 'Bekele', 'Ayele', 'Girma', 'Haile'];
   const statuses: StudentStatus[] = ['ACTIVE', 'ACTIVE', 'ACTIVE', 'APPLICANT'];
 
@@ -307,7 +455,7 @@ async function main(): Promise<void> {
         firstName,
         lastName,
         gender: i % 2 === 0 ? Gender.MALE : Gender.FEMALE,
-        dateOfBirth: new Date(2011, (i % 12), (i % 27) + 1),
+        dateOfBirth: new Date(2011, i % 12, (i % 27) + 1),
         status: statuses[i % statuses.length],
         enrollmentDate: new Date('2025-09-01'),
       },

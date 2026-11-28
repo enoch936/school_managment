@@ -3,7 +3,16 @@
 import { useState, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Plus, Search, Briefcase, GraduationCap, Phone, Mail, Loader2, BookOpen } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  Briefcase,
+  GraduationCap,
+  Phone,
+  Mail,
+  Loader2,
+  BookOpen,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { staffApi } from '@/features/staff/api';
 import type { School, ClassEntity, Subject, StaffMember, Teacher } from '@/lib/api/domain';
@@ -40,7 +49,8 @@ export default function StaffPage() {
 
   const teachersQuery = useQuery({
     queryKey: ['teachers', { page, search: debouncedSearch }],
-    queryFn: () => staffApi.listTeachers({ page, pageSize: 20, search: debouncedSearch || undefined }),
+    queryFn: () =>
+      staffApi.listTeachers({ page, pageSize: 20, search: debouncedSearch || undefined }),
     enabled: activeTab === 'teachers',
   });
 
@@ -197,15 +207,26 @@ export default function StaffPage() {
                   <TableRow key={tch.id}>
                     <TableCell className="font-mono text-xs">{tch.employeeCode}</TableCell>
                     <TableCell className="font-medium">
-                      {tch.firstName} {tch.middleName ? `${tch.middleName} ` : ''}{tch.lastName}
+                      {tch.firstName} {tch.middleName ? `${tch.middleName} ` : ''}
+                      {tch.lastName}
                       {tch.qualification && (
-                        <span className="block text-xs text-muted-foreground">{tch.qualification}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {tch.qualification}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>{tch.department?.name ?? '—'}</TableCell>
                     <TableCell className="text-xs">
-                      {tch.email && <div className="flex items-center gap-1"><Mail className="h-3 w-3" /> {tch.email}</div>}
-                      {tch.phone && <div className="flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" /> {tch.phone}</div>}
+                      {tch.email && (
+                        <div className="flex items-center gap-1">
+                          <Mail className="h-3 w-3" /> {tch.email}
+                        </div>
+                      )}
+                      {tch.phone && (
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <Phone className="h-3 w-3" /> {tch.phone}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
@@ -271,12 +292,21 @@ export default function StaffPage() {
                   <TableRow key={st.id}>
                     <TableCell className="font-mono text-xs">{st.employeeCode}</TableCell>
                     <TableCell className="font-medium">
-                      {st.firstName} {st.middleName ? `${st.middleName} ` : ''}{st.lastName}
+                      {st.firstName} {st.middleName ? `${st.middleName} ` : ''}
+                      {st.lastName}
                     </TableCell>
                     <TableCell>{st.jobTitle ?? '—'}</TableCell>
                     <TableCell className="text-xs">
-                      {st.email && <div className="flex items-center gap-1"><Mail className="h-3 w-3" /> {st.email}</div>}
-                      {st.phone && <div className="flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" /> {st.phone}</div>}
+                      {st.email && (
+                        <div className="flex items-center gap-1">
+                          <Mail className="h-3 w-3" /> {st.email}
+                        </div>
+                      )}
+                      {st.phone && (
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <Phone className="h-3 w-3" /> {st.phone}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant={st.status === 'ACTIVE' ? 'success' : 'secondary'}>

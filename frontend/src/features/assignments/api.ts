@@ -26,6 +26,13 @@ export const assignmentsApi = {
   submit: (id: string, payload: Record<string, unknown>) =>
     api.post<Submission>(`/assignments/${id}/submissions`, payload),
   listSubmissions: (id: string) => api.get<Submission[]>(`/assignments/${id}/submissions`),
-  gradeSubmission: (assignmentId: string, submissionId: string, payload: { score: number; feedback?: string }) =>
-    api.patch<Submission>(`/assignments/${assignmentId}/submissions/${submissionId}/grade`, payload),
+  gradeSubmission: (
+    assignmentId: string,
+    submissionId: string,
+    payload: { score: number; feedback?: string },
+  ) =>
+    api.patch<Submission>(
+      `/assignments/${assignmentId}/submissions/${submissionId}/grade`,
+      payload,
+    ),
 };

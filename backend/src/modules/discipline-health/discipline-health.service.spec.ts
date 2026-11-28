@@ -10,7 +10,13 @@ describe('DisciplineHealthService', () => {
   let prisma: {
     school: { findFirst: jest.Mock; findMany: jest.Mock };
     student: { findFirst: jest.Mock };
-    disciplineCase: { create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findFirst: jest.Mock; update: jest.Mock };
+    disciplineCase: {
+      create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      findFirst: jest.Mock;
+      update: jest.Mock;
+    };
     healthRecord: { findFirst: jest.Mock; upsert: jest.Mock };
   };
   let resourceAuthz: { assertCanAccessSensitiveRecord: jest.Mock };

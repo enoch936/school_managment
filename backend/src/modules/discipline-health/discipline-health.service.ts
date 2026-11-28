@@ -50,7 +50,11 @@ export class DisciplineHealthService {
     await this.assertSchoolInOrganization(dto.schoolId, organizationId);
 
     if (principal) {
-      await this.resourceAuthz.assertCanAccessSensitiveRecord(principal, dto.studentId, 'discipline');
+      await this.resourceAuthz.assertCanAccessSensitiveRecord(
+        principal,
+        dto.studentId,
+        'discipline',
+      );
     }
 
     const student = await this.prisma.student.findFirst({
@@ -83,7 +87,8 @@ export class DisciplineHealthService {
     const take = query.pageSize;
 
     const where: Prisma.DisciplineCaseWhereInput = {
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.studentId ? { studentId: query.studentId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.search
@@ -112,11 +117,7 @@ export class DisciplineHealthService {
     return paginate(items, total, query.page, query.pageSize);
   }
 
-  async updateDisciplineCase(
-    organizationId: string,
-    id: string,
-    dto: UpdateDisciplineCaseDto,
-  ) {
+  async updateDisciplineCase(organizationId: string, id: string, dto: UpdateDisciplineCaseDto) {
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
     const existing = await this.prisma.disciplineCase.findFirst({
       where: { id, schoolId: { in: schoolIds } },

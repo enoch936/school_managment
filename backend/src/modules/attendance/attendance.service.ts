@@ -27,7 +27,8 @@ export class AttendanceService {
       where: { id: dto.schoolId, organizationId, deletedAt: null },
       select: { id: true },
     });
-    if (!school) throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
+    if (!school)
+      throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
 
     const studentIds = dto.entries.map((e) => e.studentId);
     const validStudents = await this.prisma.student.findMany({
@@ -176,7 +177,8 @@ export class AttendanceService {
       where: { id: schoolId, organizationId },
       select: { id: true },
     });
-    if (!school) throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
+    if (!school)
+      throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
 
     const grouped = await this.prisma.attendanceRecord.groupBy({
       by: ['status'],

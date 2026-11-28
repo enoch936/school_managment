@@ -1,118 +1,75 @@
-# Enterprise School Management System (SMS)
+# School Management System (SMS)
 
-A modern, production-grade, multi-tenant School Management System engineered with Next.js (App Router), NestJS, PostgreSQL (Prisma ORM), Redis, and role-based tenant isolation.
+Multi-tenant school management platform: Next.js 15 (App Router), NestJS 11, Prisma 6, PostgreSQL
+16, Redis 7, and role/relationship-based tenant isolation.
 
----
+## 1. Toolchain
 
-## 1. Technology Stack
+- Node **22.13** (CI), Node 22 images (Docker), pnpm **11.21.0** (`packageManager`).
+- Local Compose runs PostgreSQL 16, Redis 7, and MailHog. Production Compose uses PostgreSQL 16,
+  Redis 7 (AOF), Nginx, and built app images.
+- No container builds were executed during the latest infrastructure pass: the Docker daemon was
+  unavailable. Build correctness is static-only.
 
-- **Frontend**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI primitives, Lucide icons, TanStack Query, Zustand, Recharts.
-- **Backend**: NestJS 11, TypeScript, Prisma ORM 6, PostgreSQL 18, Redis 7 (persistent AOF), BullMQ, Passport JWT, Argon2id password hashing, TOTP MFA, Pino structured logging, Helmet.
-- **Storage**: Storage abstraction with local filesystem and S3 adapters, HMAC expiring signed URLs for confidential student records.
-- **Infrastructure & CI**: Docker Compose, Nginx reverse proxy with SSL termination and rate limiting, GitHub Actions CI, k6 performance load testing.
-
----
-
-## 2. Architecture & Monorepo Structure
+## 2. Layout
 
 ```
-school-management/
-├── frontend/               # Next.js 15 App Router web application
-├── backend/                # NestJS modular REST API with versioned /api/v1 namespace
-├── infrastructure/         # Nginx reverse proxy configuration & production orchestration
-│   └── nginx/
-│       └── nginx.conf
-├── scripts/                # Operational runbooks, database backups, load tests
-│   ├── backup-db.sh
-│   ├── dev-setup.sh
-│   └── load-test.k6.js
-├── docs/                   # Complete enterprise documentation suite
-│   ├── architecture.md
-│   ├── database-schema.md
-│   ├── api.md
-│   ├── tenant-isolation.md
-│   ├── security.md
-│   ├── threat-model.md
-│   ├── testing.md
-│   ├── deployment.md
-│   ├── backup-and-recovery.md
-│   ├── performance-and-scaling.md
-│   ├── operations-runbook.md
-│   ├── user-roles-and-permissions.md
-│   ├── feature-matrix.md
-│   ├── implementation-status.md
-│   └── decisions/          # Architecture Decision Records (ADRs)
-├── docker-compose.yml      # Local development (PostgreSQL + Redis + MailHog)
-├── docker-compose.prod.yml # Production multi-container deployment
-├── package.json            # Root workspace scripts
-└── pnpm-workspace.yaml
+frontend/                 Next.js app and API proxy
+backend/                  NestJS API, Prisma schema, migrations
+infrastructure/nginx/     Reverse proxy config and shared security headers
+scripts/                  Backup, load test, seed helper, dev setup
+docs/                     Architecture, security, operations docs, ADRs
+docker-compose.yml        Local infrastructure only
+docker-compose.prod.yml   Full production stack
+render.yaml               Alternative Render deployment
 ```
 
----
+## 3. Quick start
 
-## 3. Getting Started
-
-### Prerequisites
-- Node.js >= 20.11
-- pnpm >= 9.0
-- Docker & Docker Compose
-
-### Quick Setup
 ```bash
-# 1. Install dependencies across workspaces
-pnpm install
-
-# 2. Configure environment variables
-cp .env.example .env
-
-# 3. Start local database & cache
-docker compose up -d
-
-# 4. Generate Prisma client & apply database migrations
+pnpm install --frozen-lockfile
+cp .env.example .env                 # fill in local secrets
+docker compose up -d                 # Postgres 16, Redis, MailHog
 pnpm --filter @sms/backend prisma:generate
 pnpm --filter @sms/backend prisma:migrate
 pnpm --filter @sms/backend prisma:seed
-
-# 5. Start development servers in parallel
 pnpm dev
 ```
 
-- **Web Portal**: `http://localhost:3000`
-- **Backend API**: `http://localhost:4000/api/v1`
-- **Interactive OpenAPI/Swagger**: `http://localhost:4000/api/docs`
-- **Health Probes**: `http://localhost:4000/api/v1/monitoring/health`
+- Web: `http://localhost:3000`
+- API: `http://localhost:4000/api/v1`
+- Swagger: `http://localhost:4000/api/docs`
+- Liveness: `http://localhost:4000/health`; readiness: `http://localhost:4000/health/ready`
 
----
-
-## 4. Key Operational Commands
+## 4. Common commands
 
 | Command | Purpose |
 | :--- | :--- |
-| `pnpm dev` | Run backend & frontend in parallel watch mode |
-| `pnpm build` | Compile production builds for both backend and frontend |
-| `pnpm typecheck` | Strict TypeScript validation across all workspaces |
-| `pnpm lint` | Run ESLint checks across backend and frontend |
-| `pnpm test` | Run all backend (Jest) and frontend (Vitest) tests |
-| `pnpm db:migrate` | Apply Prisma database schema migrations |
-| `pnpm db:seed` | Seed default system roles (25 roles), permissions, and demo data |
-| `k6 run scripts/load-test.k6.js` | Execute 100,000-user capacity load test |
+| `pnpm dev` | Run both apps in watch mode |
+| `pnpm build` | Build both workspaces |
+| `pnpm typecheck` / `pnpm lint` | Static checks |
+| `pnpm test` / `pnpm test:e2e` | Unit tests for both workspaces; backend e2e smoke test |
+| `pnpm --filter @sms/frontend test:e2e` | Frontend Playwright smoke tests (browser install required) |
+| `pnpm format:check` | Full Prettier check |
+| `pnpm db:migrate` / `pnpm db:deploy` | Development / production migrations |
+| `k6 run scripts/load-test.k6.js` | Synthetic ramped load probe (not a 100k-user proof) |
 
----
+## 5. Production essentials
 
-## 5. Enterprise Documentation Index
+- Required Compose secrets: `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_ACCESS_SECRET`,
+  `JWT_REFRESH_SECRET`, `STORAGE_SIGNING_SECRET`, `COOKIE_DOMAIN`.
+- TLS and HSTS terminate at a managed load balancer; Nginx publishes only port 80 and forwards
+  `X-Forwarded-Proto`.
+- Uploads persist in the `uploads_data` volume; private files are downloaded through signed
+  `/api/v1/storage/download` URLs.
+- See [deployment.md](docs/deployment.md) before deploying and [implementation-status.md](docs/implementation-status.md)
+  for verified vs. in-progress scope.
 
-- [Architecture & Overview](file:///c:/school_managment/docs/architecture.md)
-- [Database Schema & ER Model](file:///c:/school_managment/docs/database-schema.md)
-- [REST API Reference](file:///c:/school_managment/docs/api.md)
-- [Multi-Tenant Isolation](file:///c:/school_managment/docs/tenant-isolation.md)
-- [Security & ASVS Compliance](file:///c:/school_managment/docs/security.md)
-- [Threat Model (STRIDE)](file:///c:/school_managment/docs/threat-model.md)
-- [Testing Strategy](file:///c:/school_managment/docs/testing.md)
-- [Deployment Guide](file:///c:/school_managment/docs/deployment.md)
-- [Backup & Disaster Recovery](file:///c:/school_managment/docs/backup-and-recovery.md)
-- [100,000 Users Scale & Concurrency](file:///c:/school_managment/docs/performance-and-scaling.md)
-- [Operations SRE Runbook](file:///c:/school_managment/docs/operations-runbook.md)
-- [User Roles & Permissions (25 Roles)](file:///c:/school_managment/docs/user-roles-and-permissions.md)
-- [Feature Matrix (Modules A - T)](file:///c:/school_managment/docs/feature-matrix.md)
-- [Implementation Status](file:///c:/school_managment/docs/implementation-status.md)
-- [Architecture Decision Records](file:///c:/school_managment/docs/decisions/)
+## 6. Documentation
+
+- [Architecture](docs/architecture.md) · [API](docs/api.md) · [Database](docs/database-schema.md)
+- [Authentication](docs/authentication-and-authorization.md) · [Tenant isolation](docs/tenant-isolation.md) · [Security](docs/security.md)
+- [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Deployment](docs/deployment.md)
+- [Backup & recovery](docs/backup-and-recovery.md) · [Operations](docs/operations-runbook.md) · [Performance](docs/performance-and-scaling.md)
+- [Feature matrix](docs/feature-matrix.md) · [Implementation status](docs/implementation-status.md)
+- [ADRs](docs/decisions/) — including [ADR-004](docs/decisions/ADR-004-signed-storage-and-background-jobs.md)

@@ -55,7 +55,10 @@ export default function TimetablesPage() {
 
   // Set default classId when classes load
   const activeClassId = selectedClassId || (classes[0]?.id ?? '');
-  const activeClass = useMemo(() => classes.find((c) => c.id === activeClassId), [classes, activeClassId]);
+  const activeClass = useMemo(
+    () => classes.find((c) => c.id === activeClassId),
+    [classes, activeClassId],
+  );
 
   const timetableQuery = useQuery({
     queryKey: ['timetables', { classId: activeClassId, dayOfWeek: selectedDay }],
@@ -134,7 +137,8 @@ export default function TimetablesPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <CalendarRange className="h-4 w-4 text-primary" />
-            {DAYS.find((d) => d.id === selectedDay)?.name} Schedule — {activeClass?.name ?? 'Select class'}
+            {DAYS.find((d) => d.id === selectedDay)?.name} Schedule —{' '}
+            {activeClass?.name ?? 'Select class'}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -175,7 +179,9 @@ export default function TimetablesPage() {
                       </Button>
                     )}
                   </div>
-                  <h3 className="mt-2 text-base font-semibold">{entry.subject?.name ?? 'Subject'}</h3>
+                  <h3 className="mt-2 text-base font-semibold">
+                    {entry.subject?.name ?? 'Subject'}
+                  </h3>
                   <p className="font-mono text-xs text-muted-foreground">{entry.subject?.code}</p>
                 </div>
 
@@ -306,19 +312,11 @@ function CreateTimetableModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Start Time *</Label>
-              <Input
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-              />
+              <Input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
             </div>
             <div>
               <Label>End Time *</Label>
-              <Input
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-              />
+              <Input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
             </div>
           </div>
 

@@ -1,57 +1,58 @@
-# Backup & Disaster Recovery Runbook
+# Backup & Recovery
 
-## 1. Objectives & Metrics
+## 1. Objectives
 
-- **Recovery Point Objective (RPO)**: <= 1 hour (frequency of WAL archiving / automated backups).
-- **Recovery Time Objective (RTO)**: <= 30 minutes (time required to restore from archive and resume traffic).
+RPO ≤ 1 hour and RTO ≤ 30 minutes are **targets**, not measured results. Validate them with a
+restore drill before relying on them.
 
----
+## 2. What the script does
 
-## 2. Automated Backup Strategy
+`scripts/backup-db.sh` (`set -euo pipefail`, `umask 077`):
 
-Automated backups are executed by `scripts/backup-db.sh`, typically triggered via a cron job on the database host or container.
-
-### 2.1 Backup Script Workflow
-1. Invokes `pg_dump` with compressed plain-text output (`gzip`).
-2. Calculates and verifies archive SHA-256 and `gzip -t` integrity.
-3. Automatically prunes backups older than the configurable retention window (default: 30 days).
-4. Emits structured status messages to syslog / operational logs.
+1. Creates a private temp directory with `mktemp -d` and cleans it via an `EXIT` trap.
+2. Runs `pg_dump -F p` to a temp file (never directly to the final path).
+3. Compresses to a temp `.sql.gz` and verifies it with `gzip -t`.
+4. Writes `SHA-256` checksum for the **final filename** and publishes both files with `mv` only
+   after validation.
+5. Re-verifies the published archive with `sha256sum -c` from the backup directory.
+6. Prunes archives and checksums older than `RETENTION_DAYS` (default 30).
 
 ```bash
-# Manual execution
-export PGDATABASE=sms
-export PGUSER=sms
-export PGPASSWORD=secret_password
-export BACKUP_DIR=/var/backups/sms-postgres
+PGHOST=localhost PGPORT=5432 PGUSER=sms PGDATABASE=sms \
+PGPASSWORD='<db-password>' BACKUP_DIR=/var/backups/sms-postgres \
 ./scripts/backup-db.sh
 ```
 
----
+## 3. Restore procedure
 
-## 3. Database Restoration Procedure
-
-In the event of database corruption, ransomware, or host failure:
-
-1. **Stop Incoming Traffic**:
+1. Stop writers:
    ```bash
-   docker compose stop backend
+   docker compose -f docker-compose.prod.yml stop backend
    ```
-2. **Decompress and Verify the Target Archive**:
+2. Verify the archive and checksum:
    ```bash
-   gunzip -t /var/backups/sms-postgres/sms_backup_TARGET.sql.gz
+   cd /var/backups/sms-postgres
+   sha256sum -c sms_backup_TARGET.sql.gz.sha256
+   gzip -t sms_backup_TARGET.sql.gz
    ```
-3. **Restore the Schema and Data**:
+3. Restore into an empty database:
    ```bash
-   dropdb -h localhost -U sms sms
-   createdb -h localhost -U sms sms
-   gunzip -c /var/backups/sms-postgres/sms_backup_TARGET.sql.gz | psql -h localhost -U sms -d sms
+   gunzip -c sms_backup_TARGET.sql.gz | psql -h localhost -U sms -d sms
    ```
-4. **Run Pending Migrations**:
+4. Apply any migrations newer than the backup:
    ```bash
    pnpm --filter @sms/backend prisma:deploy
    ```
-5. **Restart Application & Run Health Checks**:
+5. Restart and probe:
    ```bash
-   docker compose start backend
-   curl -f http://localhost:4000/api/v1/monitoring/health
+   docker compose -f docker-compose.prod.yml start backend
+   curl -f http://localhost:4000/health/ready
    ```
+
+## 4. Uploads and Redis
+
+- Database dumps do **not** include files in the `uploads_data` volume. Back up that volume
+  separately (for example with `docker run --rm -v <volume>:/data -v <backup-dir>:/backup ... tar`).
+- Redis holds cache and BullMQ queue state. AOF is enabled, but queue recovery requires backing up
+  `/data` as well; enqueue operations should be idempotent.
+- Keep backup storage off the database host and test restores periodically.

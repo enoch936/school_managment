@@ -1,236 +1,112 @@
-import { PrismaClient } from '@prisma/client';
-import * as argon2 from 'argon2';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 
-const prisma = new PrismaClient({
-  datasources: {
-    db: { url: 'postgresql://sms:sms_password@localhost:5432/sms?schema=public' },
-  },
-});
+const backendRequire = createRequire(resolve(__dirname, '../backend/package.json'));
+const { PrismaClient } = backendRequire('@prisma/client');
+const argon2 = backendRequire('argon2');
 
-async function main() {
-  console.log('Seeding teacher user...');
+const prisma = new PrismaClient();
 
-  const org = await prisma.organization.findFirst({
-    where: { name: 'Demo Education Group' },
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set`);
+  return value;
+}
+
+async function main(): Promise<void> {
+  const email = required('SEED_TEACHER_EMAIL');
+  const password = required('SEED_TEACHER_PASSWORD');
+  const organizationId = required('SEED_ORGANIZATION_ID');
+  const schoolId = required('SEED_SCHOOL_ID');
+  const employeeCode = required('SEED_TEACHER_EMPLOYEE_CODE');
+  const roleKey = process.env.SEED_TEACHER_ROLE_KEY || 'teacher';
+  const firstName = process.env.SEED_TEACHER_FIRST_NAME || 'Demo';
+  const lastName = process.env.SEED_TEACHER_LAST_NAME || 'Teacher';
+
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { id: true },
   });
-  if (!org) throw new Error('Demo Education Group not found');
+  if (!organization) throw new Error('SEED_ORGANIZATION_ID does not exist');
 
   const school = await prisma.school.findFirst({
-    where: { organizationId: org.id },
+    where: { id: schoolId, organizationId, deletedAt: null },
+    select: { id: true },
   });
-  if (!school) throw new Error('School not found');
+  if (!school) throw new Error('SEED_SCHOOL_ID does not belong to SEED_ORGANIZATION_ID');
 
-  const teacherRole = await prisma.role.findFirst({
-    where: { key: 'teacher' },
+  const role = await prisma.role.findFirst({
+    where: { key: roleKey, OR: [{ organizationId }, { organizationId: null }] },
+    select: { id: true },
   });
-  if (!teacherRole) throw new Error('Teacher role not found');
+  if (!role) throw new Error(`Role '${roleKey}' was not found for this organization`);
 
-  const academicYear = await prisma.academicYear.findFirst({
-    where: { schoolId: school.id },
-  });
-  if (!academicYear) throw new Error('Academic year not found');
-
-  const grade9A = await prisma.class.findFirst({
-    where: { schoolId: school.id, name: 'Grade 9A' },
-  });
-  if (!grade9A) throw new Error('Grade 9A not found');
-
-  const math = await prisma.subject.findFirst({
-    where: { schoolId: school.id, code: 'MATH-9' },
-  });
-  if (!math) throw new Error('Math subject not found');
-
-  const passwordHash = await argon2.hash('TeacherPass!123', {
+  const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id,
     memoryCost: 19456,
     timeCost: 2,
     parallelism: 1,
   });
 
-  // 1. Upsert User
   const user = await prisma.user.upsert({
-    where: { email: 'teacher@example.com' },
-    update: {
-      passwordHash,
-      emailVerifiedAt: new Date(),
-    },
+    where: { email },
+    update: { passwordHash, firstName, lastName, emailVerifiedAt: new Date(), isActive: true },
     create: {
-      email: 'teacher@example.com',
+      email,
       passwordHash,
-      firstName: 'Sara',
-      lastName: 'Kebede',
+      firstName,
+      lastName,
       emailVerifiedAt: new Date(),
       isPlatformAdmin: false,
+      isActive: true,
     },
   });
 
-  // 2. Upsert Membership
-  const membership = await prisma.userMembership.upsert({
-    where: {
-      userId_organizationId_schoolId_campusId_roleId: {
-        userId: user.id,
-        organizationId: org.id,
-        schoolId: school.id,
-        campusId: '',
-        roleId: teacherRole.id,
-      },
-    },
-    update: {
-      status: 'ACTIVE',
-    },
-    create: {
-      userId: user.id,
-      organizationId: org.id,
-      schoolId: school.id,
-      roleId: teacherRole.id,
-      status: 'ACTIVE',
-    },
-  });
-
-  // 3. Upsert Teacher Profile
-  const teacher = await prisma.teacher.upsert({
-    where: {
-      schoolId_employeeCode: {
-        schoolId: school.id,
-        employeeCode: 'TCH-001',
-      },
-    },
-    update: {
-      userId: user.id,
-      firstName: 'Sara',
-      lastName: 'Kebede',
-      email: 'teacher@example.com',
-      qualification: 'B.Sc in Mathematics & Education',
-    },
-    create: {
-      schoolId: school.id,
-      userId: user.id,
-      employeeCode: 'TCH-001',
-      firstName: 'Sara',
-      lastName: 'Kebede',
-      email: 'teacher@example.com',
-      qualification: 'B.Sc in Mathematics & Education',
-    },
-  });
-
-  // 4. Upsert Teacher Assignment
-  await prisma.teacherAssignment.upsert({
-    where: {
-      teacherId_subjectId_classId_sectionId_academicYearId: {
-        teacherId: teacher.id,
-        subjectId: math.id,
-        classId: grade9A.id,
-        sectionId: '',
-        academicYearId: academicYear.id,
-      },
-    },
+  await prisma.userOrganization.upsert({
+    where: { userId_organizationId: { userId: user.id, organizationId } },
     update: {},
-    create: {
-      teacherId: teacher.id,
-      subjectId: math.id,
-      classId: grade9A.id,
-      academicYearId: academicYear.id,
-    },
+    create: { userId: user.id, organizationId },
   });
 
-  // 5. Add Timetable Entries
-  const existingMon = await prisma.timetableEntry.findFirst({
+  const membership = await prisma.membership.findFirst({
     where: {
-      schoolId: school.id,
-      classId: grade9A.id,
-      dayOfWeek: 1,
-      startTime: '08:30',
+      userId: user.id,
+      organizationId,
+      schoolId,
+      campusId: null,
+      roleId: role.id,
     },
+    select: { id: true },
   });
-  if (!existingMon) {
-    await prisma.timetableEntry.create({
+  if (membership) {
+    await prisma.membership.update({
+      where: { id: membership.id },
+      data: { status: 'ACTIVE' },
+    });
+  } else {
+    await prisma.membership.create({
       data: {
-        schoolId: school.id,
-        academicYearId: academicYear.id,
-        classId: grade9A.id,
-        subjectId: math.id,
-        teacherId: teacher.id,
-        dayOfWeek: 1, // Monday
-        startTime: '08:30',
-        endTime: '09:15',
+        userId: user.id,
+        organizationId,
+        schoolId,
+        roleId: role.id,
+        status: 'ACTIVE',
       },
     });
   }
 
-  const existingWed = await prisma.timetableEntry.findFirst({
-    where: {
-      schoolId: school.id,
-      classId: grade9A.id,
-      dayOfWeek: 3,
-      startTime: '10:00',
-    },
+  await prisma.teacher.upsert({
+    where: { schoolId_employeeCode: { schoolId, employeeCode } },
+    update: { userId: user.id, firstName, lastName, email },
+    create: { schoolId, employeeCode, userId: user.id, firstName, lastName, email },
   });
-  if (!existingWed) {
-    await prisma.timetableEntry.create({
-      data: {
-        schoolId: school.id,
-        academicYearId: academicYear.id,
-        classId: grade9A.id,
-        subjectId: math.id,
-        teacherId: teacher.id,
-        dayOfWeek: 3, // Wednesday
-        startTime: '10:00',
-        endTime: '10:45',
-      },
-    });
-  }
 
-  // 6. Create Demo Assignment
-  const existingAsg = await prisma.assignment.findFirst({
-    where: { schoolId: school.id, classId: grade9A.id, subjectId: math.id },
-  });
-  if (!existingAsg) {
-    const dueAt = new Date();
-    dueAt.setDate(dueAt.getDate() + 5);
-
-    const assignment = await prisma.assignment.create({
-      data: {
-        schoolId: school.id,
-        classId: grade9A.id,
-        subjectId: math.id,
-        teacherId: teacher.id,
-        title: 'Algebraic Equations & Factoring Problem Set',
-        description: 'Solve exercises 1 through 15 on page 42. Show all derivation steps.',
-        maxScore: 50,
-        dueAt,
-        publishedAt: new Date(),
-        allowLate: true,
-      },
-    });
-
-    // Add a submission from a student in Grade 9A
-    const student = await prisma.student.findFirst({
-      where: { schoolId: school.id },
-    });
-    if (student) {
-      await prisma.submission.create({
-        data: {
-          assignmentId: assignment.id,
-          studentId: student.id,
-          content: 'Here are my solutions for the 15 exercises attached as scanned derivations.',
-          status: 'SUBMITTED',
-          submittedAt: new Date(),
-        },
-      });
-    }
-  }
-
-  console.log('Teacher successfully created and enrolled:');
-  console.log('  Email: teacher@example.com');
-  console.log('  Password: TeacherPass!123');
-  console.log('  Teacher Name: Sara Kebede');
-  console.log('  Assigned Class: Grade 9A (Mathematics)');
-  console.log('  School: Bright Future Academy');
+  console.log(`Teacher identity ready for ${email} in school ${schoolId}`);
 }
 
 main()
-  .catch((e) => {
-    console.error('Error seeding teacher:', e);
-    process.exit(1);
+  .catch((error) => {
+    console.error('Teacher seed failed:', error);
+    process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

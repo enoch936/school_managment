@@ -1,57 +1,47 @@
-# Multi-Tenant Isolation Architecture
+# Multi-Tenant Isolation
 
-## 1. Overview
+## 1. Model
 
-The School Management System implements logical multi-tenancy at the application and database layers. Multiple independent educational organizations, school boards, private school networks, and standalone campuses share the same compute and database infrastructure while maintaining strict tenant isolation.
+Isolation is logical: one PostgreSQL database and shared schema, with tenant ownership expressed
+as `organizationId` (and usually `schoolId` / `campusId`) on tenant-scoped rows. There is no
+Postgres row-level security policy and no per-tenant database.
 
 ```mermaid
 flowchart TD
-    Client["Client Request (Cookie / JWT)"] --> Gateway["Nginx Reverse Proxy"]
-    Gateway --> JwtGuard["JwtAuthGuard (Validates Token & Resolves Principal)"]
-    JwtGuard --> ActiveTenant["@ActiveTenant Decorator (Extracts organizationId)"]
-    ActiveTenant --> Service["Domain Service (Mandatory tenantScope)"]
-    Service --> Assert["assertSchoolInOrganization(schoolId, organizationId)"]
-    Assert --> Prisma["Prisma Query (Scoped with organizationId / schoolIds)"]
-    Prisma --> Postgres[("PostgreSQL DB (Filtered Data Only)")]
+    C[Client] -->|Bearer token or cookie + tenant headers| N[Nginx]
+    N --> G[JwtAuthGuard]
+    G -->|payload: sub, email, sid, type| A[AuthorizationService]
+    A -->|DB memberships + role permissions| P[AuthPrincipal]
+    P --> V{Validate x-organization-id / x-school-id / x-campus-id / x-academic-year-id}
+    V -->|not a membership| E[401 / 403]
+    V -->|valid| S[Service query scoped by principal]
+    S --> DB[(PostgreSQL)]
 ```
 
----
+## 2. What is trusted
 
-## 2. Fundamental Tenancy Principles
+- The JWT payload contains only `sub`, `email`, `sid`, and `type`. It never carries an
+  organization, school, role, or permission.
+- `JwtAuthGuard` calls `AuthorizationService.buildPrincipal()`, which loads active memberships
+  and role permissions from PostgreSQL (cached 60 seconds in Redis when available).
+- Request headers `x-organization-id`, `x-school-id`, `x-campus-id`, and `x-academic-year-id`
+  select an active context; each is validated against the loaded memberships and the owning
+  school. An unknown organization header for a non-platform user is rejected.
+- `@ActiveTenant()` reads the resolved principal, not the request body or query string. It
+  exposes `organizationId`, `schoolId`, `campusId`, `academicYearId`, and `isPlatformAdmin`.
 
-### 2.1 Server-Derived Tenant Context
-- `organizationId` and active `schoolId` are **never** trusted from client request bodies, query strings, or URL path parameters.
-- The server extracts the authenticated `Principal` from the validated JWT claims.
-- The `@ActiveTenant()` parameter decorator delivers a validated `TenantContext`:
-  ```typescript
-  export interface TenantContext {
-    userId: string;
-    organizationId: string;
-    schoolId?: string;
-    campusId?: string;
-  }
-  ```
+## 3. Enforcement layers
 
-### 2.2 Mandatory Tenant Scoping in Data Access
-- Every service method enforces tenant isolation before executing queries or mutations.
-- Multi-record queries always inject:
-  ```typescript
-  where: {
-    school: { organizationId },
-    ...
-  }
-  ```
-- Cross-tenant record references (e.g. attempting to enroll a student in School B while authenticated to School A) trigger an immediate `DomainException('INVALID_SCHOOL', HttpStatus.BAD_REQUEST)`.
+1. **Global guards**: `ThrottlerGuard`, `JwtAuthGuard`, `PermissionsGuard`. `@Public()` skips
+   authentication but may still attach a principal.
+2. **Resource authorization**: `ResourceAuthorizationService` asserts school scope, campus scope,
+   student relationships (self / guardian link / teacher assignment), academic-year mutability,
+   and sensitive-record access. Platform-admin access to sensitive records writes an audit event.
+3. **Query scope**: services filter by the active organization and school. Client IDs are treated
+   as filters inside the authorized scope, not as authority.
 
-### 2.3 Anti-BOLA / IDOR Verification
-- Broken Object-Level Authorization (BOLA / IDOR) is systematically prevented.
-- A user attempting to access `/api/v1/students/:id` will receive a `404 Not Found` if the student belongs to a different organization, even if the UUID exists in the database.
+## 4. Residual risk
 
----
-
-## 3. Defense-in-Depth Verification
-
-To eliminate data leakage, multi-tenant boundaries are validated at 3 levels:
-1. **Network & Proxy**: Rate limiting per tenant IP and domain routing.
-2. **Guards & Policies**: NestJS `PermissionsGuard` and role resolution.
-3. **Repository / ORM Level**: Query criteria restricted by organizational membership.
+Isolation depends on every new service method keeping tenant predicates in its Prisma queries.
+There is no automatic database-level enforcement; new modules added this phase require review and
+tests before being described as verified. See [ADR-001](decisions/ADR-001-multi-tenant-isolation.md).

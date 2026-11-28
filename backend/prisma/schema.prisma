@@ -345,6 +345,11 @@ model School {
   gradingScales     GradingScale[]
   policies          SchoolPolicy[]
   documentTemplates DocumentTemplate[]
+  admissionApplications AdmissionApplication[]
+  certificates      Certificate[]
+  assets            SchoolAsset[]
+  purchaseRequests  PurchaseRequest[]
+  payrollRuns       PayrollRun[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -377,7 +382,8 @@ model Campus {
 }
 
 model AcademicCalendarEvent {
-  id                String   @id @default(uuid())
+  id            String   @id @default(uuid())
+
   schoolId          String
   academicYearId    String?
   title             String
@@ -490,6 +496,8 @@ model User {
   students        Student[]
   importJobs      ImportJob[]
   exportJobs      ExportJob[]
+  createdApplications AdmissionApplication[] @relation("AdmissionCreatedBy")
+  decidedApplications AdmissionApplication[] @relation("AdmissionDecisionBy")
 
   @@index([email])
   @@index([isActive])
@@ -866,6 +874,8 @@ model Student {
   healthRecords HealthRecord[]
   consents    ConsentRecord[]
   transportAssignment TransportAssignment?
+  admissionApplications AdmissionApplication[]
+  certificates Certificate[]
 
   @@unique([schoolId, studentNumber])
   @@index([schoolId, status])
@@ -967,6 +977,7 @@ model Staff {
   campus   Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
   user     User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
   teacher  Teacher?
+  payslips Payslip[]
 
   @@unique([schoolId, employeeCode])
   @@index([schoolId, status])
@@ -1577,9 +1588,10 @@ model Announcement {
 }
 
 model Notification {
-  id        String              @id @default(uuid()) 
-  userId    String
-  channel   NotificationChannel @default(IN_APP)
+  id             String              @id @default(uuid())
+  organizationId String?
+  userId         String
+  channel        NotificationChannel @default(IN_APP)
   type      String
   title     String
   body      String?
@@ -1591,12 +1603,14 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@index([organizationId, userId])
 }
 
 model Message {
-  id         String   @id @default(uuid()) 
-  senderId   String
-  recipientId String
+  id            String   @id @default(uuid())
+  organizationId String?
+  senderId      String
+  recipientId   String
   subject    String?
   body       String
   attachments Json    @default("[]")
@@ -1608,6 +1622,7 @@ model Message {
 
   @@index([recipientId, readAt])
   @@index([senderId])
+  @@index([organizationId, recipientId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1752,4 +1767,175 @@ model ExportJob {
   createdBy    User         @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([organizationId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Admissions workflow
+// ---------------------------------------------------------------------------
+
+model AdmissionApplication {
+  id                String    @id @default(uuid())
+  schoolId          String
+  academicYearId    String?
+  applicationNumber String
+  firstName         String
+  middleName        String?
+  lastName          String
+  email             String
+  phone             String?
+  dateOfBirth       DateTime? @db.Date
+  gender            Gender    @default(UNDISCLOSED)
+  previousSchool    String?
+  applyingGrade     String
+  status            String    @default("DRAFT")
+  source            String    @default("ONLINE")
+  notes             String?
+  submittedAt       DateTime? @db.Timestamptz(6)
+  decisionAt        DateTime? @db.Timestamptz(6)
+  decisionById      String?
+  enrolledStudentId String?
+  createdById       String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt         DateTime? @db.Timestamptz(6)
+
+  school     School                   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  decisionBy User?                    @relation("AdmissionDecisionBy", fields: [decisionById], references: [id], onDelete: SetNull)
+  createdBy  User?                    @relation("AdmissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  enrolledStudent Student?            @relation(fields: [enrolledStudentId], references: [id], onDelete: SetNull)
+  checklists AdmissionChecklistItem[]
+
+  @@unique([schoolId, applicationNumber])
+  @@index([schoolId, status])
+  @@index([email])
+}
+
+model AdmissionChecklistItem {
+  id             String    @id @default(uuid())
+  applicationId  String
+  title          String
+  description    String?
+  required       Boolean   @default(true)
+  status         String    @default("PENDING")
+  notes          String?
+  verifiedById   String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  application AdmissionApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+// ---------------------------------------------------------------------------
+// Certificates and asset / procurement management
+// ---------------------------------------------------------------------------
+
+model Certificate {
+  id           String    @id @default(uuid())
+  schoolId     String
+  studentId    String
+  type         String
+  title        String
+  serialNumber String
+  templateId   String?
+  payload      Json      @default("{}")
+  status       String    @default("DRAFT")
+  issuedAt     DateTime? @db.Timestamptz(6)
+  issuedById   String?
+  revokedAt    DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, serialNumber])
+  @@index([studentId])
+  @@index([schoolId, status])
+}
+
+model SchoolAsset {
+  id                 String    @id @default(uuid())
+  schoolId           String
+  assetCode          String
+  name               String
+  category           String?
+  location           String?
+  purchaseDate       DateTime? @db.Date
+  purchaseCostMinor  Int       @default(0)
+  currentValueMinor  Int       @default(0)
+  assignedToStaffId  String?
+  status             String    @default("IN_USE")
+  disposalDate       DateTime? @db.Date
+  notes              String?
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, assetCode])
+  @@index([schoolId, status])
+}
+
+model PurchaseRequest {
+  id                String    @id @default(uuid())
+  schoolId          String
+  requestedById     String?
+  title             String
+  description       String?
+  estimatedCostMinor Int      @default(0)
+  status            String    @default("PENDING")
+  approvedById      String?
+  approvedAt        DateTime? @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Payroll
+// ---------------------------------------------------------------------------
+
+model PayrollRun {
+  id              String    @id @default(uuid())
+  schoolId        String
+  periodStart     DateTime  @db.Date
+  periodEnd       DateTime  @db.Date
+  status          String    @default("DRAFT")
+  approvedById    String?
+  approvedAt      DateTime? @db.Timestamptz(6)
+  totalGrossMinor Int       @default(0)
+  totalNetMinor   Int       @default(0)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  payslips Payslip[]
+
+  @@unique([schoolId, periodStart, periodEnd])
+  @@index([schoolId, status])
+}
+
+model Payslip {
+  id              String   @id @default(uuid())
+  payrollRunId    String
+  staffId         String
+  basicMinor      Int
+  allowancesMinor Int      @default(0)
+  deductionsMinor Int      @default(0)
+  netMinor        Int
+  status          String   @default("DRAFT")
+  notes           String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  payrollRun PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  staff      Staff      @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([payrollRunId, staffId])
+  @@index([staffId])
 }

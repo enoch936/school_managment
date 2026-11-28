@@ -1,6 +1,11 @@
-import { api, apiRequestWithMeta } from '@/lib/api/client';
+import { api, apiRequestWithMeta, resolveApiUrl } from '@/lib/api/client';
+import { downloadBlob } from '@/lib/api/download';
 import type { PaginationMeta } from '@/lib/api/types';
 import type { StudentStatus } from '@/lib/api/domain';
+
+export function studentPhotoUrl(studentId: string): string {
+  return resolveApiUrl(`/students/${studentId}/photo`);
+}
 
 export interface StudentListItem {
   id: string;
@@ -100,7 +105,13 @@ export interface StudentDetail extends StudentListItem {
     notes?: string | null;
     class: { id: string; name: string };
     section?: { id: string; name: string } | null;
-    academicYear: { id: string; name: string; isCurrent: boolean; startDate: string; endDate: string };
+    academicYear: {
+      id: string;
+      name: string;
+      isCurrent: boolean;
+      startDate: string;
+      endDate: string;
+    };
   }>;
   documents: Array<{
     id: string;
@@ -206,25 +217,57 @@ export const studentsApi = {
 
   create: (payload: Record<string, unknown>) => api.post<StudentListItem>('/students', payload),
 
-  update: (id: string, payload: Record<string, unknown>) => api.patch<StudentListItem>(`/students/${id}`, payload),
+  update: (id: string, payload: Record<string, unknown>) =>
+    api.patch<StudentListItem>(`/students/${id}`, payload),
 
   remove: (id: string) => api.delete<{ id: string }>(`/students/${id}`),
 
   // Lifecycle
-  enroll: (id: string, payload: { academicYearId: string; classId: string; sectionId?: string; rollNumber?: number; enrolledAt?: string; notes?: string }) =>
-    api.post(`/students/${id}/enroll`, payload),
+  enroll: (
+    id: string,
+    payload: {
+      academicYearId: string;
+      classId: string;
+      sectionId?: string;
+      rollNumber?: number;
+      enrolledAt?: string;
+      notes?: string;
+    },
+  ) => api.post(`/students/${id}/enroll`, payload),
 
-  transfer: (id: string, payload: { targetCampusId?: string; externalSchoolName?: string; transferReason: string; transferDate?: string }) =>
-    api.post(`/students/${id}/transfer`, payload),
+  transfer: (
+    id: string,
+    payload: {
+      targetCampusId?: string;
+      externalSchoolName?: string;
+      transferReason: string;
+      transferDate?: string;
+    },
+  ) => api.post(`/students/${id}/transfer`, payload),
 
-  promote: (id: string, payload: { targetAcademicYearId: string; targetClassId: string; targetSectionId?: string; notes?: string }) =>
-    api.post(`/students/${id}/promote`, payload),
+  promote: (
+    id: string,
+    payload: {
+      targetAcademicYearId: string;
+      targetClassId: string;
+      targetSectionId?: string;
+      notes?: string;
+    },
+  ) => api.post(`/students/${id}/promote`, payload),
 
-  bulkPromote: (payload: { studentIds: string[]; targetAcademicYearId: string; targetClassId: string; targetSectionId?: string; notes?: string }) =>
+  bulkPromote: (payload: {
+    studentIds: string[];
+    targetAcademicYearId: string;
+    targetClassId: string;
+    targetSectionId?: string;
+    notes?: string;
+  }) =>
     api.post<{ promotedCount: number; studentIds: string[] }>('/students/bulk-promote', payload),
 
-  withdraw: (id: string, payload: { withdrawalReason: string; withdrawalDate?: string; clearanceCompleted?: boolean }) =>
-    api.post(`/students/${id}/withdraw`, payload),
+  withdraw: (
+    id: string,
+    payload: { withdrawalReason: string; withdrawalDate?: string; clearanceCompleted?: boolean },
+  ) => api.post(`/students/${id}/withdraw`, payload),
 
   graduate: (id: string, payload: { graduationDate?: string; honors?: string; notes?: string }) =>
     api.post(`/students/${id}/graduate`, payload),
@@ -232,42 +275,72 @@ export const studentsApi = {
   // ID Card & Documents
   getIdCard: (id: string) => api.get<StudentIdCardData>(`/students/${id}/id-card`),
 
-  listDocuments: (id: string) => api.get<Array<{ id: string; type: string; title: string; storageKey: string; sensitivity: string; createdAt: string }>>(`/students/${id}/documents`),
+  listDocuments: (id: string) =>
+    api.get<
+      Array<{
+        id: string;
+        type: string;
+        title: string;
+        storageKey: string;
+        sensitivity: string;
+        createdAt: string;
+      }>
+    >(`/students/${id}/documents`),
 
-  addDocument: (id: string, payload: { type: string; title: string; storageKey: string; sensitivity?: string; mimeType?: string; sizeBytes?: number }) =>
-    api.post(`/students/${id}/documents`, payload),
+  addDocument: (
+    id: string,
+    payload: {
+      type: string;
+      title: string;
+      storageKey: string;
+      sensitivity?: string;
+      mimeType?: string;
+      sizeBytes?: number;
+    },
+  ) => api.post(`/students/${id}/documents`, payload),
 
   removeDocument: (id: string, documentId: string) =>
     api.delete(`/students/${id}/documents/${documentId}`),
 
   // Guardians
-  linkGuardian: (id: string, payload: { guardianId: string; relation: string; isPrimary?: boolean; isLegalGuardian?: boolean; canPickup?: boolean; hasPortalAccess?: boolean }) =>
-    api.post(`/students/${id}/guardians`, payload),
+  linkGuardian: (
+    id: string,
+    payload: {
+      guardianId: string;
+      relation: string;
+      isPrimary?: boolean;
+      isLegalGuardian?: boolean;
+      canPickup?: boolean;
+      hasPortalAccess?: boolean;
+    },
+  ) => api.post(`/students/${id}/guardians`, payload),
 
   unlinkGuardian: (id: string, guardianId: string) =>
     api.delete(`/students/${id}/guardians/${guardianId}`),
 
   // Duplicates & Merge
   detectDuplicates: (schoolId?: string) =>
-    api.get<DuplicateCluster[]>('/students/duplicates', { query: schoolId ? { schoolId } : undefined }),
+    api.get<DuplicateCluster[]>('/students/duplicates', {
+      query: schoolId ? { schoolId } : undefined,
+    }),
 
   merge: (payload: { sourceStudentId: string; targetStudentId: string; notes?: string }) =>
-    api.post<{ message: string; targetId: string; archivedSourceId: string }>('/students/merge', payload),
+    api.post<{ message: string; targetId: string; archivedSourceId: string }>(
+      '/students/merge',
+      payload,
+    ),
 
   // Bulk Import
-  bulkImport: (payload: { schoolId: string; campusId?: string; students: BulkImportStudentInput[] }) =>
-    api.post<BulkImportResult>('/students/import', payload),
+  bulkImport: (payload: {
+    schoolId: string;
+    campusId?: string;
+    students: BulkImportStudentInput[];
+  }) => api.post<BulkImportResult>('/students/import', payload),
 
   // Export CSV
-  exportCsvUrl: (params?: StudentListParams) => {
-    const searchParams = new URLSearchParams();
-    if (params) {
-      Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && v !== '') {
-          searchParams.set(k, String(v));
-        }
-      });
-    }
-    return `/api/v1/students/export/csv?${searchParams.toString()}`;
-  },
+  exportCsv: (params?: StudentListParams) =>
+    downloadBlob('/students/export/csv', {
+      query: params as Record<string, unknown> | undefined,
+      filename: 'students-export.csv',
+    }),
 };

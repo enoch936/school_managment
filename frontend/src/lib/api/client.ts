@@ -19,6 +19,7 @@ let activeSchoolId: string | null = null;
 let activeCampusId: string | null = null;
 let activeAcademicYearId: string | null = null;
 let refreshHandler: (() => Promise<boolean>) | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
@@ -44,8 +45,31 @@ export function setActiveAcademicYearId(yearId: string | null): void {
   activeAcademicYearId = yearId;
 }
 
-export function setRefreshHandler(handler: () => Promise<boolean>): void {
+export function setRefreshHandler(handler: (() => Promise<boolean>) | null): void {
   refreshHandler = handler;
+  refreshInFlight = null;
+}
+
+export async function ensureAccessRefreshed(): Promise<boolean> {
+  if (!refreshHandler) return false;
+  if (!refreshInFlight) {
+    refreshInFlight = Promise.resolve()
+      .then(() => refreshHandler?.() ?? false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+export function getRequestHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...extra };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  if (activeOrganizationId) headers['x-organization-id'] = activeOrganizationId;
+  if (activeSchoolId) headers['x-school-id'] = activeSchoolId;
+  if (activeCampusId) headers['x-campus-id'] = activeCampusId;
+  if (activeAcademicYearId) headers['x-academic-year-id'] = activeAcademicYearId;
+  return headers;
 }
 
 function buildUrl(path: string, query?: Record<string, unknown>): string {
@@ -63,20 +87,28 @@ function buildUrl(path: string, query?: Record<string, unknown>): string {
   return url.toString();
 }
 
+export function resolveApiUrl(path: string, query?: Record<string, unknown>): string {
+  if (/^https?:\/\//i.test(path)) {
+    const url = new URL(path);
+    if (query) {
+      Object.entries(query).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          url.searchParams.set(key, String(value));
+        }
+      });
+    }
+    return url.toString();
+  }
+  const relative = path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path;
+  return buildUrl(relative, query);
+}
+
 async function rawRequest<T>(path: string, options: RequestOptions): Promise<ApiEnvelope<T>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  if (options.organizationId ?? activeOrganizationId) {
-    headers['x-organization-id'] = (options.organizationId ?? activeOrganizationId) as string;
-  }
-  if (activeSchoolId) {
-    headers['x-school-id'] = activeSchoolId;
-  }
-  if (activeCampusId) {
-    headers['x-campus-id'] = activeCampusId;
-  }
-  if (activeAcademicYearId) {
-    headers['x-academic-year-id'] = activeAcademicYearId;
+  const headers = getRequestHeaders();
+  if (options.organizationId !== undefined && options.organizationId !== null) {
+    headers['x-organization-id'] = options.organizationId;
+  } else if (options.organizationId === null) {
+    delete headers['x-organization-id'];
   }
 
   const response = await fetch(buildUrl(path, options.query), {
@@ -88,10 +120,29 @@ async function rawRequest<T>(path: string, options: RequestOptions): Promise<Api
   });
 
   const text = await response.text();
-  const json = text ? (JSON.parse(text) as ApiEnvelope<T> | { statusCode: number; code: string; message: string }) : null;
+  let json: ApiEnvelope<T> | { statusCode: number; code: string; message: string } | null = null;
+  if (text) {
+    try {
+      json = JSON.parse(text) as
+        ApiEnvelope<T> | { statusCode: number; code: string; message: string };
+    } catch {
+      throw new ApiError(
+        response.status,
+        'INVALID_RESPONSE',
+        response.ok
+          ? 'The server returned a malformed response'
+          : text.slice(0, 200) || `Request failed with status ${response.status}`,
+      );
+    }
+  }
 
   if (!response.ok) {
-    const err = json as { statusCode?: number; code?: string; message?: string; details?: unknown } | null;
+    const err = json as {
+      statusCode?: number;
+      code?: string;
+      message?: string;
+      details?: unknown;
+    } | null;
     throw new ApiError(
       response.status,
       err?.code ?? 'ERROR',
@@ -115,7 +166,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       refreshHandler &&
       !path.includes('/auth/refresh')
     ) {
-      const refreshed = await refreshHandler();
+      const refreshed = await ensureAccessRefreshed();
       if (refreshed) {
         const retry = await rawRequest<T>(path, { ...options, skipRefresh: true });
         return retry.data;
@@ -140,7 +191,7 @@ export async function apiRequestWithMeta<T>(
       refreshHandler &&
       !path.includes('/auth/refresh')
     ) {
-      const refreshed = await refreshHandler();
+      const refreshed = await ensureAccessRefreshed();
       if (refreshed) {
         const retry = await rawRequest<T[]>(path, { ...options, skipRefresh: true });
         return { data: retry.data, meta: (retry.meta as PaginationMeta) ?? emptyMeta() };

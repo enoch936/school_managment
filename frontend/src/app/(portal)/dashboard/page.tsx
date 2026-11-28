@@ -12,7 +12,10 @@ import { formatCurrency } from '@/lib/utils';
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const overview = useQuery({ queryKey: ['dashboard', 'overview'], queryFn: dashboardApi.overview });
+  const overview = useQuery({
+    queryKey: ['dashboard', 'overview'],
+    queryFn: dashboardApi.overview,
+  });
   const trend = useQuery({
     queryKey: ['dashboard', 'enrollment-trend'],
     queryFn: () => dashboardApi.enrollmentTrend(6),
@@ -67,7 +70,11 @@ export default function DashboardPage() {
         <KpiCard
           title="Outstanding fees"
           value={data ? formatCurrency(data.finance.outstandingMinor, data.finance.currency) : '-'}
-          hint={data ? `${formatCurrency(data.finance.collectedMinor, data.finance.currency)} collected` : undefined}
+          hint={
+            data
+              ? `${formatCurrency(data.finance.collectedMinor, data.finance.currency)} collected`
+              : undefined
+          }
           icon={Wallet}
           tone="warning"
           loading={overview.isLoading}
@@ -87,9 +94,10 @@ export default function DashboardPage() {
               {overview.isLoading ? '-' : `${data?.attendanceToday.rate ?? 0}%`}
             </div>
             <div className="space-y-2 text-sm">
-              {Object.entries(data?.attendanceToday.byStatus ?? {}).length === 0 && !overview.isLoading && (
-                <p className="text-muted-foreground">No attendance recorded today.</p>
-              )}
+              {Object.entries(data?.attendanceToday.byStatus ?? {}).length === 0 &&
+                !overview.isLoading && (
+                  <p className="text-muted-foreground">No attendance recorded today.</p>
+                )}
               {Object.entries(data?.attendanceToday.byStatus ?? {}).map(([status, count]) => (
                 <div key={status} className="flex items-center justify-between">
                   <span className="text-muted-foreground">{status.toLowerCase()}</span>

@@ -23,7 +23,8 @@ export class AcademicsService {
       where: { id: schoolId, organizationId, deletedAt: null },
       select: { id: true },
     });
-    if (!school) throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
+    if (!school)
+      throw new DomainException('INVALID_SCHOOL', 'School not found in your organization');
     return school;
   }
 

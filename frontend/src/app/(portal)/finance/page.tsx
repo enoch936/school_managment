@@ -37,7 +37,10 @@ function formatMoney(minorUnits: number, currency = 'ETB') {
   })} ${currency}`;
 }
 
-const INVOICE_STATUS_VARIANTS: Record<string, 'default' | 'success' | 'warning' | 'destructive' | 'secondary'> = {
+const INVOICE_STATUS_VARIANTS: Record<
+  string,
+  'default' | 'success' | 'warning' | 'destructive' | 'secondary'
+> = {
   DRAFT: 'secondary',
   ISSUED: 'warning',
   PARTIALLY_PAID: 'warning',
@@ -103,7 +106,11 @@ export default function FinancePage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {summary ? formatMoney(summary.totalInvoicedMinor, summary.currency) : <Skeleton className="h-8 w-32" />}
+              {summary ? (
+                formatMoney(summary.totalInvoicedMinor, summary.currency)
+              ) : (
+                <Skeleton className="h-8 w-32" />
+              )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               {summary ? `${summary.totalInvoicesCount} invoices issued` : 'Loading metrics...'}
@@ -118,7 +125,11 @@ export default function FinancePage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-emerald-600">
-              {summary ? formatMoney(summary.totalCollectedMinor, summary.currency) : <Skeleton className="h-8 w-32" />}
+              {summary ? (
+                formatMoney(summary.totalCollectedMinor, summary.currency)
+              ) : (
+                <Skeleton className="h-8 w-32" />
+              )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               {summary ? `${summary.collectionRate}% collection efficiency` : 'Calculating...'}
@@ -133,7 +144,11 @@ export default function FinancePage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-amber-600">
-              {summary ? formatMoney(summary.totalOutstandingMinor, summary.currency) : <Skeleton className="h-8 w-32" />}
+              {summary ? (
+                formatMoney(summary.totalOutstandingMinor, summary.currency)
+              ) : (
+                <Skeleton className="h-8 w-32" />
+              )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">Receivables pending</p>
           </CardContent>
@@ -227,7 +242,10 @@ export default function FinancePage() {
                 ))}
               {!invoicesQuery.isLoading && invoices.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={canManagePayment ? 7 : 6} className="py-10 text-center text-muted-foreground">
+                  <TableCell
+                    colSpan={canManagePayment ? 7 : 6}
+                    className="py-10 text-center text-muted-foreground"
+                  >
                     No invoices recorded.
                   </TableCell>
                 </TableRow>
@@ -239,14 +257,20 @@ export default function FinancePage() {
                     {inv.student ? (
                       <div>
                         {inv.student.firstName} {inv.student.lastName}
-                        <div className="text-xs text-muted-foreground">{inv.student.studentNumber}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {inv.student.studentNumber}
+                        </div>
                       </div>
                     ) : (
                       '-'
                     )}
                   </TableCell>
-                  <TableCell className="font-semibold">{formatMoney(inv.totalMinor, inv.currency)}</TableCell>
-                  <TableCell className="text-emerald-600">{formatMoney(inv.paidMinor, inv.currency)}</TableCell>
+                  <TableCell className="font-semibold">
+                    {formatMoney(inv.totalMinor, inv.currency)}
+                  </TableCell>
+                  <TableCell className="text-emerald-600">
+                    {formatMoney(inv.paidMinor, inv.currency)}
+                  </TableCell>
                   <TableCell className="font-semibold text-amber-600">
                     {formatMoney(inv.balanceMinor, inv.currency)}
                   </TableCell>
@@ -314,8 +338,9 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
   const students = studentsQuery.data?.data ?? [];
   const [studentId, setStudentId] = useState('');
   const [category, setCategory] = useState('Tuition');
-  const [amountMajor, setAmountMajor] = useState(1500); // 1,500.00 ETB
-  const [dueDate, setDueDate] = useState(new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 10));
+  const [amountMajor, setAmountMajor] = useState(0);
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [dueDate, setDueDate] = useState('');
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -326,7 +351,7 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
       return api.post('/finance/invoices', {
         schoolId: selectedStudent.schoolId,
         studentId,
-        invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
+        invoiceNumber,
         dueDate,
         currency: 'ETB',
         items: [
@@ -345,7 +370,7 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
     onError: (err: Error) => toast.error(err.message || 'Unable to issue invoice'),
   });
 
-  const disabled = !studentId || !amountMajor || mutation.isPending;
+  const disabled = !studentId || !invoiceNumber || !amountMajor || !dueDate || mutation.isPending;
 
   return (
     <Card>
@@ -353,7 +378,7 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
         <CardTitle className="text-base">Issue New Invoice</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-2">
             <Label htmlFor="inv-stu">Student</Label>
             <select
@@ -375,6 +400,15 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
             <Input id="inv-cat" value={category} onChange={(e) => setCategory(e.target.value)} />
           </div>
           <div className="space-y-2">
+            <Label htmlFor="inv-number">Invoice Number</Label>
+            <Input
+              id="inv-number"
+              value={invoiceNumber}
+              onChange={(e) => setInvoiceNumber(e.target.value)}
+              placeholder="Enter invoice number"
+            />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="inv-amt">Amount (ETB)</Label>
             <Input
               id="inv-amt"
@@ -385,7 +419,12 @@ function CreateInvoiceForm({ onCreated }: { onCreated: () => void }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="inv-due">Due Date</Label>
-            <Input id="inv-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <Input
+              id="inv-due"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
           </div>
         </div>
         <div className="mt-4 flex justify-end">
@@ -420,7 +459,7 @@ function RecordPaymentDialog({
         amountMinor: Math.round(Number(amountMajor) * 100),
         method,
         reference: reference || undefined,
-        idempotencyKey: `pay-${invoice.id}-${Date.now()}`,
+        idempotencyKey: crypto.randomUUID(),
       }),
     onSuccess: () => {
       toast.success('Payment recorded successfully');
@@ -433,7 +472,8 @@ function RecordPaymentDialog({
     <Card className="border-primary/50 shadow-md">
       <CardHeader>
         <CardTitle className="text-base">
-          Record Payment for {invoice.invoiceNumber} (Balance: {formatMoney(invoice.balanceMinor, invoice.currency)})
+          Record Payment for {invoice.invoiceNumber} (Balance:{' '}
+          {formatMoney(invoice.balanceMinor, invoice.currency)})
         </CardTitle>
       </CardHeader>
       <CardContent>

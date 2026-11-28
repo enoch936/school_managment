@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AuthUser, Principal } from '@/lib/api/domain';
+import { hasPermission as checkPermission } from './permissions';
 
 interface AuthState {
   user: AuthUser | null;
@@ -39,11 +40,14 @@ export const useAuthStore = create<AuthState>()(
           principal,
           isAuthenticated: true,
           activeOrganizationId:
-            principal?.activeOrganizationId ?? get().activeOrganizationId ??
-            principal?.memberships[0]?.organizationId ?? null,
+            principal?.activeOrganizationId ??
+            get().activeOrganizationId ??
+            principal?.memberships[0]?.organizationId ??
+            null,
           activeSchoolId: principal?.activeSchoolId ?? get().activeSchoolId ?? null,
           activeCampusId: principal?.activeCampusId ?? get().activeCampusId ?? null,
-          activeAcademicYearId: principal?.activeAcademicYearId ?? get().activeAcademicYearId ?? null,
+          activeAcademicYearId:
+            principal?.activeAcademicYearId ?? get().activeAcademicYearId ?? null,
         }),
       setUser: (user) => set({ user, isAuthenticated: Boolean(user) }),
       setPrincipal: (principal) =>
@@ -71,23 +75,15 @@ export const useAuthStore = create<AuthState>()(
           activeAcademicYearId: null,
           isAuthenticated: false,
         }),
-      hasPermission: (permission) => {
-        const principal = get().principal;
-        if (!principal) return false;
-        if (principal.isPlatformAdmin) return true;
-        return principal.permissions.includes(permission);
-      },
+      hasPermission: (permission) => checkPermission(get().principal, permission),
     }),
     {
       name: 'sms-auth',
       partialize: (state) => ({
-        user: state.user,
-        principal: state.principal,
         activeOrganizationId: state.activeOrganizationId,
         activeSchoolId: state.activeSchoolId,
         activeCampusId: state.activeCampusId,
         activeAcademicYearId: state.activeAcademicYearId,
-        isAuthenticated: state.isAuthenticated,
       }),
     },
   ),

@@ -1,63 +1,49 @@
-# Performance & Scaling Architecture (100,000 Users)
+# Performance & Scaling
 
-## 1. Capacity & Workload Model
+## 1. Workload model
 
-Designing for **100,000 registered users** requires distinguishing total registrations from concurrent peak active sessions:
+100,000 registered users is a registration count, not a concurrent-user target. The k6 profile
+ramps to 1,000 synthetic VUs; the earlier documentation's 1,500–2,500 concurrent sessions and
+300–800 RPS were planning estimates, not measured results.
 
-```mermaid
-graph TD
-    Registered["100,000 Registered Users (Students, Parents, Teachers, Staff)"] --> Active["15,000 Daily Active Users (DAU)"]
-    Active --> Peak["1,500 - 2,500 Peak Concurrent Sessions"]
-    Peak --> Requests["300 - 800 Requests per Second (RPS)"]
-```
+| Metric | Target (unverified) | Source |
+| :--- | :--- | :--- |
+| p95 latency | < 300 ms | k6 threshold on successful requests |
+| p99 latency | < 800 ms | k6 threshold on successful requests |
+| Error rate | < 1% | `http_req_failed` threshold |
+| Check rate | 100% | k6 checks |
 
-### 1.1 Concurrency Metrics
-- **Peak Hours**: Morning check-in (attendance) and exam result publication days.
-- **Target SLA**:
-  - p95 Response Time: < 300ms
-  - p99 Response Time: < 800ms
-  - API Error Rate: < 0.1%
-
----
-
-## 2. Horizontal Scaling Architecture
+## 2. Current deployment
 
 ```mermaid
 flowchart TD
-    DNS["DNS / Cloud CDN"] --> LB["Nginx Reverse Proxy / Load Balancer"]
-    LB --> FE1["Next.js SSR Instance 1"]
-    LB --> FE2["Next.js SSR Instance 2"]
-    LB --> BE1["NestJS API Instance 1"]
-    LB --> BE2["NestJS API Instance 2"]
-    LB --> BE3["NestJS API Instance 3"]
-    BE1 & BE2 & BE3 --> Redis[("Redis 7 (Sessions, Cache, Rate Limits)")]
-    BE1 & BE2 & BE3 --> DB[("PostgreSQL 18 (PgBouncer Connection Pooling)")]
+    LB[Managed LB] --> NG[Nginx :80]
+    NG --> API[1 NestJS replica]
+    NG --> WEB[1 Next.js replica]
+    API --> PG[(PostgreSQL 16)]
+    API --> RD[(Redis 7)]
+    API --> VOL[(Local uploads volume)]
 ```
 
-### 2.1 Stateless Application Tier
-- Both Next.js (frontend) and NestJS (backend) containers are completely stateless.
-- Session tokens are self-contained JWTs; ephemeral data and rate-limiting counters reside in shared Redis clusters.
-- Instances scale horizontally behind standard reverse proxies or Kubernetes ingress controllers.
+The production Compose file runs one replica of each service with CPU/memory limits and healthchecks.
+It does not deploy PgBouncer, multiple API instances, a Socket.IO Redis adapter, or a BullMQ worker.
 
-### 2.2 Database Connection Pooling with PgBouncer
-- Direct connections from multiple Node.js processes can quickly saturate PostgreSQL's process limit.
-- PostgreSQL connection limits are configured with transaction-level pooling via PgBouncer:
-  - Database pool size per instance: 20–30 connections.
-  - Query timeouts enforced at 5,000ms.
-- Composite indices (`schoolId, status`, `studentId, date`, `organizationId, code`) prevent sequential table scans.
+## 3. Scaling considerations
 
-### 2.3 Redis Caching Strategy
-- High-read, low-churn datasets (e.g. permission catalogs, school profiles, academic terms) are cached with short TTLs (5–15 minutes).
-- Cache keys are strictly tenant-scoped (e.g. `tenant:{orgId}:schools`).
-- Dynamic cache invalidation occurs immediately upon state-changing mutations.
+- **Statelessness**: JWTs carry no tenant state, but uploads are local. Horizontal API scaling
+  requires shared storage or an S3 adapter before private files can be read by every replica.
+- **Database**: `DATABASE_URL` is the pooled/application connection; `DATABASE_URL_UNPOOLED` is the
+  Prisma `directUrl` used for migrations. For high replica counts, add PgBouncer or a managed
+  pooler and keep connection limits consistent.
+- **Redis**: `CacheService` uses Redis for principal caching and falls back to memory only when
+  Redis is unavailable. Rate limiting relies on the in-process Throttler plus Nginx zones; true
+  distributed throttling is not yet implemented.
+- **Realtime**: Socket.IO rooms are per-process until the Redis adapter is configured.
+- **Jobs**: enqueueing works in-process, but no worker container is deployed; jobs can accumulate.
 
----
+## 4. What the load test proves
 
-## 3. Load Testing Verification
-
-Load tests are defined in `scripts/load-test.k6.js` and can be executed via:
-
-```bash
-k6 run --vus 500 --duration 5m scripts/load-test.k6.js
-```
-The script validates response time thresholds (p95 < 300ms, error rate < 1%) under simulated multi-stage ramps.
+`scripts/load-test.k6.js` reports measured p95, p99, error rate, check rate, and request count for
+its configured profile. It does **not** prove support for 100,000 concurrent users, and CLI
+`--vus`/`--duration` are not used to override its scenario. Run it against a staging environment
+that matches production topology before drawing capacity conclusions.

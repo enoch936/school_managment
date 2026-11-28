@@ -1,38 +1,51 @@
-# Application Security & OWASP ASVS Compliance
+# Security Controls
 
-The School Management System is designed and engineered according to the **OWASP Application Security Verification Standard (ASVS)** and OWASP Top 10 guidelines.
+This document describes controls present in code and deployment configuration, not an assertion of
+formal ASVS certification.
 
----
+## 1. Identity and sessions
 
-## 1. Authentication & Password Security
+- Passwords: Argon2id, `memoryCost: 19456`, `timeCost: 2`, `parallelism: 1`.
+- Access JWT: 15-minute TTL; payload fields are `sub`, `email`, `sid`, `type`. No role or tenant
+  claims.
+- Refresh token: opaque, SHA-256 hashed, 30-day TTL, rotating families with reuse detection.
+- Cookies: HttpOnly; access `SameSite=Lax`, refresh `SameSite=Strict`; `Secure` controlled by
+  `COOKIE_SECURE`. Cookies are **not signed**.
+- TOTP MFA and recovery codes are available. Logical download links are HMAC-signed separately.
 
-- **Argon2id Hashing**: Passwords are hashed using the Argon2id algorithm (memory cost: 65,536 KiB, iterations: 3, parallelism: 4), which is memory-hard and resilient against GPU and ASIC brute-force attacks.
-- **Short-Lived JWT Access Tokens**: 15-minute expiration time reduces the window of exposure if a token is intercepted.
-- **Rotating Refresh Tokens**: 7-day expiration with single-use rotation. Token reuse detection automatically revokes all family tokens upon detection of concurrent or replayed tokens.
-- **Multi-Factor Authentication (MFA)**: Built-in TOTP support (RFC 6238) compatible with Google Authenticator, Authy, and hardware tokens, accompanied by hashed one-time emergency recovery codes.
-- **Brute Force Protection**: NestJS Throttler guards endpoints at the application layer, paired with Nginx request limit zones at the reverse proxy layer.
+## 2. Authorization and tenant isolation
 
----
+- Global `ThrottlerGuard`, `JwtAuthGuard`, and `PermissionsGuard`; `@Public()` endpoints opt out.
+- Permissions are loaded from the database, never from the JWT, and cached briefly.
+- Tenant context comes from DB memberships validated against `x-organization-id`, `x-school-id`,
+  `x-campus-id`, and `x-academic-year-id` headers.
+- Resource checks cover school/campus scope, student relationships, closed academic years, and
+  health/discipline records. Platform-admin sensitive access is audited.
+- ValidationPipe uses `whitelist: true` and `forbidNonWhitelisted: true` to block unknown DTO
+  fields; Prisma uses parameterized queries.
 
-## 2. Authorization & RBAC
+## 3. Transport and proxy
 
-- **Principle of Least Privilege**: Users are assigned roles composed of explicit `resource:action` permissions (e.g. `student:read`, `payment:manage`, `grade:publish`).
-- **Global Permissions Guard**: Enforced on every controller route. Missing permissions yield `403 Forbidden` errors before business logic executes.
-- **Audit Logging**: The `@Audit(action, resource)` interceptor logs all state-mutating requests, recording actor ID, tenant ID, IP address, and request payload metadata to PostgreSQL.
+- TLS and HSTS terminate at the managed load balancer/ingress. Nginx listens on HTTP only and
+  forwards `X-Forwarded-Proto` from the balancer.
+- Nginx applies `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, and a CSP on every location via an included snippet. The CSP permits
+  inline scripts/styles required by Next.js; it does not enable `unsafe-eval`.
+- Rate-limit zones: 5 r/s for `/api/v1/auth/`, 50 r/s for other `/api/` routes. `client_max_body_size`
+  is 25 MB; the API enforces a smaller 6 MB JSON limit and 5 MiB upload limit.
+- Pino redacts authorization and cookie headers, set-cookie, and sensitive request body fields.
 
----
+## 4. File storage
 
-## 3. Data Protection & Sensitive Data Redaction
+- Files are stored locally under `backend/uploads` on a dedicated Docker volume. S3/Cloudinary
+  settings exist in env configuration but no S3 adapter is currently bound.
+- Uploads restrict MIME types and verify file signatures; keys are generated with UUIDs.
+- Private downloads require a valid HMAC-SHA256 signature, expiry (30–900 seconds), and matching
+  user; `STORAGE_SIGNING_SECRET` is configurable. Responses use `no-store`, `attachment`, and a
+  restrictive CSP. No static `/uploads` path is exposed.
 
-- **Structured Logging Redaction**: Pino HTTP logger automatically censors sensitive headers and body fields (`req.body.password`, `req.body.mfaCode`, `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`).
-- **Input Validation & Sanitization**: Global `ValidationPipe` with `whitelist: true` and `forbidNonWhitelisted: true` prevents mass assignment vulnerabilities.
-- **Safe Database Queries**: Prisma ORM executes parameterized queries under the hood, completely preventing SQL injection vulnerabilities.
-- **Secure Cookies**: When used, session cookies are configured with `HttpOnly; Secure; SameSite=Lax`.
+## 5. Known limitations
 
----
-
-## 4. File Storage Security
-
-- **Storage Abstraction**: Sensitive files (medical records, disciplinary files, identity documents) are stored in private object storage.
-- **Expiring HMAC Signed URLs**: Access to private documents requires a short-lived (5-minute) cryptographic HMAC signature. Public direct file listing is disallowed.
-- **MIME Type Validation**: Uploaded files undergo MIME type and size checks before persisting to storage.
+- `COOKIE_DOMAIN` is not applied to cookies by the current helper.
+- Helmet and CSP configuration must be reviewed when adding inline scripts or third-party widgets.
+- Isolation relies on service-level query scoping; there is no database RLS backstop.

@@ -19,7 +19,14 @@ const toneClasses: Record<NonNullable<KpiCardProps['tone']>, string> = {
   destructive: 'text-destructive',
 };
 
-export function KpiCard({ title, value, hint, icon: Icon, loading, tone = 'default' }: KpiCardProps) {
+export function KpiCard({
+  title,
+  value,
+  hint,
+  icon: Icon,
+  loading,
+  tone = 'default',
+}: KpiCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

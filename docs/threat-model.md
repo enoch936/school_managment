@@ -1,45 +1,42 @@
-# Threat Model & Risk Assessment
+# Threat Model
 
-## 1. STRIDE Threat Model
-
-This threat model identifies key threat actors, assets, attack vectors, and mitigations across the SMS architecture.
+## 1. Attack surface
 
 ```mermaid
-graph TD
-    Attacker[External / Insider Threat] -->|Credential Stuffing| Auth[Auth Service]
-    Attacker -->|BOLA / IDOR ID Tampering| Tenants[Tenant Isolation Layer]
-    Attacker -->|Malicious Document Upload| Storage[Storage Gateway]
-    Attacker -->|Double-Spend / Race Condition| Finance[Finance & Invoicing]
-    Attacker -->|Denial of Service| Web[API Endpoints]
-
-    Auth --> Mit1[Argon2id + TOTP MFA + Throttling]
-    Tenants --> Mit2[Server-Derived Principal + Tenant Context]
-    Storage --> Mit3[MIME Validation + HMAC Signed URLs]
-    Finance --> Mit4[DB Transactions + Idempotency Keys + Minor Units]
-    Web --> Mit5[Nginx Rate Limits + Distributed Caching]
+flowchart TD
+    A[External or insider actor] -->|Credential stuffing| B[Auth endpoints]
+    A -->|Header/ID tampering| C[Tenant-aware services]
+    A -->|Malicious upload| D[Storage]
+    A -->|Replay / job flood| E[Redis + BullMQ]
+    A -->|HTTP flood| F[Nginx + Throttler]
+    B --> B1[Argon2id + TOTP + throttling]
+    C --> C1[DB memberships + resource checks]
+    D --> D1[MIME/signature checks + signed URLs]
+    E --> E1[Idempotency + queue limits needed]
+    F --> F1[limit_req zones + rate limits]
 ```
 
----
+## 2. STRIDE summary
 
-## 2. Risk Matrix & Mitigations
-
-| Threat Category | Asset at Risk | Attack Vector | Mitigation in SMS |
+| Category | Asset | Threat | Control in code/config |
 | :--- | :--- | :--- | :--- |
-| **Spoofing** | User Identities | Credential stuffing, session hijacking, replay attacks | Argon2id password hashing, rotating refresh tokens with reuse detection, TOTP MFA, signed cookies. |
-| **Tampering** | Grades & Finances | Man-in-the-middle, parameter tampering, race conditions | TLS 1.3, atomic PostgreSQL transactions, integer minor units, immutable audit logs. |
-| **Repudiation** | Disciplinary & Financial actions | User claims action was performed by someone else | `@Audit` interceptor records actor ID, IP address, timestamp, and entity diff. |
-| **Information Disclosure** | PII & Health records | Cross-tenant data leakage (IDOR), log exposure | Mandatory server-side tenant scoping, Pino logger PII redaction, short-lived HMAC signed URLs. |
-| **Denial of Service** | API Availability | Volumetric HTTP flooding, expensive unindexed queries | Nginx limit_req zones, Redis cache layers, server-side pagination with maximum limits (100 rows). |
-| **Elevation of Privilege** | Administrative Controls | Client injecting higher role or modifying JWT claims | Cryptographically signed JWTs, server-side role-to-permission mapping, RBAC guards. |
+| Spoofing | User identity | Stolen credentials, replayed refresh token | Argon2id (19456/2/1), TOTP, hashed rotating refresh families with reuse detection, signed JWT |
+| Tampering | Grades, invoices | Parameter tampering, race conditions | Server-side RBAC, Prisma transactions, minor units, state-mutation guards |
+| Repudiation | Sensitive actions | Actor denies action | `AuditInterceptor` and explicit platform-admin sensitive-access audit events |
+| Information disclosure | PII, health records | Cross-tenant IDOR, log leakage | DB-validated tenant headers, relationship checks, Pino redaction, signed user-bound downloads |
+| Denial of service | Availability | Floods, expensive queries | Nginx `limit_req`, app throttler, pagination, resource limits in Compose |
+| Elevation of privilege | Admin controls | Client injects role/org claims | JWT has no role/tenant claims; permissions and memberships come from DB |
 
----
+## 3. Notes and residual risks
 
-## 3. High-Risk Workflows
-
-### 3.1 Financial Mutations (Invoicing & Payments)
-- **Risk**: Double charging, duplicate webhook executions, negative balance exploits.
-- **Mitigation**: All payment processing executes within `prisma.$transaction`. Invoices validate that payment amounts never exceed remaining balance (`EXCESS_PAYMENT`). Idempotency keys prevent duplicate executions.
-
-### 3.2 Student Examination Results & Grade Publishing
-- **Risk**: Premature disclosure of exam questions, post-publish tampering with student grades.
-- **Mitigation**: Exams remain in `DRAFT` status until explicitly published via `POST /examinations/:id/publish` (protected by `grade:publish` permission). Attempts record server-authoritative timestamps.
+- **Cookies are not signed**; only their token contents are validated. Transport security is
+  provided by the TLS-terminating load balancer, not by Nginx in the Compose stack.
+- Tenant isolation is application-enforced; no Postgres RLS backstop exists. New modules must be
+  reviewed for query scoping.
+- Signed storage URLs use HMAC-SHA256 with `STORAGE_SIGNING_SECRET` (fallback JWT secret), expire
+  within 900 seconds, and bind private links to a user. No static file route is exposed.
+- BullMQ payloads are not encrypted at rest beyond Redis configuration; keep secrets out of job
+  data and deploy workers with graceful shutdown. Worker deployment is not part of the current
+  Compose stack.
+- `COOKIE_DOMAIN` is validated but not applied as a cookie attribute; browser cookie scope follows
+  the response host.

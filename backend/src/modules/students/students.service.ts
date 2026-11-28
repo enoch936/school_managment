@@ -1,4 +1,4 @@
-import { Injectable, HttpStatus } from '@nestjs/common';
+import { Inject, Injectable, HttpStatus } from '@nestjs/common';
 import { DocumentType, Prisma, SensitivityLevel, type Student } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DomainException, NotFoundException } from '../../common/exceptions/domain.exception';
@@ -19,6 +19,10 @@ import {
   WithdrawStudentDto,
 } from './dto/student.dto';
 import { ResourceAuthorizationService } from '../authorization/resource-authorization.service';
+import {
+  STORAGE_SERVICE,
+  type StorageService,
+} from '../../infrastructure/storage/storage.interface';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 
 export type DuplicateStudent = Pick<
@@ -49,6 +53,7 @@ export class StudentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly resourceAuth: ResourceAuthorizationService,
+    @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
   ) {}
 
   private tenantScope(organizationId: string, schoolId?: string): Prisma.StudentWhereInput {
@@ -170,7 +175,11 @@ export class StudentsService {
           action: 'student.create',
           entityType: 'Student',
           entityId: student.id,
-          after: { studentNumber: student.studentNumber, name: `${student.firstName} ${student.lastName}`, schoolId: dto.schoolId },
+          after: {
+            studentNumber: student.studentNumber,
+            name: `${student.firstName} ${student.lastName}`,
+            schoolId: dto.schoolId,
+          },
         },
       });
 
@@ -193,8 +202,23 @@ export class StudentsService {
       roles.has('registrar') ||
       roles.has('admissions_officer');
 
-    const effectiveSchoolId = query.schoolId ?? principal.activeSchoolId ?? undefined;
+    const effectiveSchoolId = principal.isPlatformAdmin
+      ? (query.schoolId ?? principal.activeSchoolId ?? undefined)
+      : (principal.activeSchoolId ?? undefined);
     const effectiveCampusId = query.campusId ?? principal.activeCampusId ?? undefined;
+    if (!principal.isPlatformAdmin && effectiveCampusId && effectiveSchoolId) {
+      const campus = await this.prisma.campus.findFirst({
+        where: { id: effectiveCampusId, schoolId: effectiveSchoolId },
+        select: { id: true },
+      });
+      if (!campus) {
+        throw new DomainException(
+          'INVALID_CAMPUS',
+          'The selected campus does not belong to your active school',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
 
     const where: Prisma.StudentWhereInput = {
       ...this.tenantScope(organizationId, effectiveSchoolId),
@@ -272,7 +296,9 @@ export class StudentsService {
           },
           guardians: {
             include: {
-              guardian: { select: { id: true, firstName: true, lastName: true, phone: true, email: true } },
+              guardian: {
+                select: { id: true, firstName: true, lastName: true, phone: true, email: true },
+              },
             },
           },
         },
@@ -290,7 +316,9 @@ export class StudentsService {
     const student = await this.prisma.student.findFirst({
       where: { id, ...this.tenantScope(organizationId) },
       include: {
-        school: { select: { id: true, name: true, code: true, logoUrl: true, email: true, phone: true } },
+        school: {
+          select: { id: true, name: true, code: true, logoUrl: true, email: true, phone: true },
+        },
         campus: { select: { id: true, name: true, code: true, address: true, phone: true } },
         guardians: {
           include: {
@@ -345,7 +373,11 @@ export class StudentsService {
         select: { id: true },
       });
       if (duplicate) {
-        throw new DomainException('DUPLICATE_STUDENT_NUMBER', 'Student number already in use', HttpStatus.CONFLICT);
+        throw new DomainException(
+          'DUPLICATE_STUDENT_NUMBER',
+          'Student number already in use',
+          HttpStatus.CONFLICT,
+        );
       }
     }
 
@@ -391,7 +423,11 @@ export class StudentsService {
           action: 'student.update',
           entityType: 'Student',
           entityId: id,
-          after: { studentNumber: updated.studentNumber, status: updated.status, schoolId: existing.schoolId },
+          after: {
+            studentNumber: updated.studentNumber,
+            status: updated.status,
+            schoolId: existing.schoolId,
+          },
         },
       });
 
@@ -492,7 +528,12 @@ export class StudentsService {
           action: 'student.enroll',
           entityType: 'Enrollment',
           entityId: enrollment.id,
-          after: { studentId, classId: dto.classId, academicYearId: dto.academicYearId, schoolId: student.schoolId },
+          after: {
+            studentId,
+            classId: dto.classId,
+            academicYearId: dto.academicYearId,
+            schoolId: student.schoolId,
+          },
         },
       });
 
@@ -813,6 +854,16 @@ export class StudentsService {
   // Student ID Card Generation
   // ---------------------------------------------------------------------------
 
+  async photoUrl(principal: AuthPrincipal, studentId: string) {
+    const student = await this.findOne(principal, studentId);
+    if (!student.photoUrl) throw new NotFoundException('Student photo', studentId);
+    if (/^https?:\/\//i.test(student.photoUrl)) return { url: student.photoUrl };
+    return {
+      url: await this.storage.getSignedDownloadUrl(student.photoUrl, 300, principal.userId),
+      expiresInSeconds: 300,
+    };
+  }
+
   async generateIdCard(principal: AuthPrincipal, studentId: string) {
     const organizationId = principal.activeOrganizationId ?? '';
     await this.resourceAuth.assertCanAccessStudent(principal, studentId);
@@ -820,7 +871,9 @@ export class StudentsService {
     const student = await this.prisma.student.findFirst({
       where: { id: studentId, ...this.tenantScope(organizationId) },
       include: {
-        school: { select: { id: true, name: true, code: true, logoUrl: true, address: true, phone: true } },
+        school: {
+          select: { id: true, name: true, code: true, logoUrl: true, address: true, phone: true },
+        },
         campus: { select: { id: true, name: true, code: true } },
         enrollments: {
           where: { status: 'ACTIVE' },
@@ -836,13 +889,18 @@ export class StudentsService {
     if (!student) throw new NotFoundException('Student', studentId);
 
     const activeEnrollment = student.enrollments[0];
-    const expiryDate = activeEnrollment?.academicYear?.endDate ?? new Date(new Date().getFullYear(), 5, 30);
+    const expiryDate =
+      activeEnrollment?.academicYear?.endDate ?? new Date(new Date().getFullYear(), 5, 30);
 
     return {
       cardId: `IDC-${student.studentNumber}`,
       studentNumber: student.studentNumber,
       fullName: `${student.firstName} ${student.middleName ? student.middleName + ' ' : ''}${student.lastName}`,
-      photoUrl: student.photoUrl,
+      photoUrl: student.photoUrl
+        ? /^https?:\/\//i.test(student.photoUrl)
+          ? student.photoUrl
+          : await this.storage.getSignedDownloadUrl(student.photoUrl, 300, principal.userId)
+        : null,
       dateOfBirth: student.dateOfBirth,
       bloodGroup: student.bloodGroup ?? 'N/A',
       emergencyContactName: student.emergencyContactName,
@@ -970,7 +1028,10 @@ export class StudentsService {
     if (!target) throw new NotFoundException('Target Student', dto.targetStudentId);
 
     if (source.schoolId !== target.schoolId) {
-      throw new DomainException('SCHOOL_MISMATCH', 'Cannot merge students across different schools');
+      throw new DomainException(
+        'SCHOOL_MISMATCH',
+        'Cannot merge students across different schools',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -978,7 +1039,9 @@ export class StudentsService {
       const sourceEnrollments = await tx.enrollment.findMany({ where: { studentId: source.id } });
       for (const enr of sourceEnrollments) {
         const targetConflict = await tx.enrollment.findUnique({
-          where: { studentId_academicYearId: { studentId: target.id, academicYearId: enr.academicYearId } },
+          where: {
+            studentId_academicYearId: { studentId: target.id, academicYearId: enr.academicYearId },
+          },
         });
         if (!targetConflict) {
           await tx.enrollment.update({
@@ -989,7 +1052,9 @@ export class StudentsService {
       }
 
       // 2. Re-link Guardians
-      const sourceGuardians = await tx.studentGuardian.findMany({ where: { studentId: source.id } });
+      const sourceGuardians = await tx.studentGuardian.findMany({
+        where: { studentId: source.id },
+      });
       for (const sg of sourceGuardians) {
         const targetConflict = await tx.studentGuardian.findUnique({
           where: { studentId_guardianId: { studentId: target.id, guardianId: sg.guardianId } },
@@ -1003,12 +1068,30 @@ export class StudentsService {
       }
 
       // 3. Re-link Attendance, Documents, Invoices, Submissions, Discipline, Health
-      await tx.attendanceRecord.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
-      await tx.document.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
-      await tx.invoice.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
-      await tx.submission.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
-      await tx.disciplineCase.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
-      await tx.healthRecord.updateMany({ where: { studentId: source.id }, data: { studentId: target.id } });
+      await tx.attendanceRecord.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
+      await tx.document.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
+      await tx.invoice.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
+      await tx.submission.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
+      await tx.disciplineCase.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
+      await tx.healthRecord.updateMany({
+        where: { studentId: source.id },
+        data: { studentId: target.id },
+      });
 
       // 4. Backfill any missing demographic fields on target
       await tx.student.update({
@@ -1035,7 +1118,10 @@ export class StudentsService {
         data: {
           deletedAt: new Date(),
           status: 'WITHDRAWN',
-          medicalNotes: [source.medicalNotes, `[MERGED_INTO:${target.studentNumber}] ${dto.notes ?? ''}`]
+          medicalNotes: [
+            source.medicalNotes,
+            `[MERGED_INTO:${target.studentNumber}] ${dto.notes ?? ''}`,
+          ]
             .filter(Boolean)
             .join(' | '),
         },
@@ -1049,7 +1135,12 @@ export class StudentsService {
           entityType: 'Student',
           entityId: target.id,
           before: { sourceStudentId: source.id, sourceNumber: source.studentNumber },
-          after: { targetStudentId: target.id, targetNumber: target.studentNumber, schoolId: target.schoolId, notes: dto.notes },
+          after: {
+            targetStudentId: target.id,
+            targetNumber: target.studentNumber,
+            schoolId: target.schoolId,
+            notes: dto.notes,
+          },
         },
       });
 
@@ -1066,7 +1157,12 @@ export class StudentsService {
   // ---------------------------------------------------------------------------
 
   async exportStudentsCsv(principal: AuthPrincipal, query: StudentQueryDto): Promise<string> {
-    const fullQuery = Object.assign(new StudentQueryDto(), query, { page: 1, pageSize: 5000, skip: 0, take: 5000 });
+    const fullQuery = Object.assign(new StudentQueryDto(), query, {
+      page: 1,
+      pageSize: 5000,
+      skip: 0,
+      take: 5000,
+    });
     const listResult = await this.findAll(principal, fullQuery);
     const students = listResult.data as any[];
 

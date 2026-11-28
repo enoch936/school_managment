@@ -1,17 +1,33 @@
-# ADR 003: Storage Abstraction with Expiring Signed URLs for Sensitive Documents
+# ADR 003: Storage Abstraction with Expiring Signed URLs
 
 ## Status
-Accepted
+
+Accepted; implementation scope clarified in this phase.
 
 ## Context
-Schools store both public assets (school logos, marketing pictures) and highly confidential records (student medical notes, disciplinary hearing documents, official transcripts). Storing confidential documents in public CDN buckets or public Cloudinary links poses serious privacy and compliance risks.
+
+Student health, discipline, and identity documents must not be exposed through public bucket URLs.
+Deployment targets range from self-hosted local disks to S3-compatible object storage.
 
 ## Decision
-1. Introduce a generic `StorageService` interface decoupling domain logic from physical storage providers.
-2. Provide a local disk implementation for self-hosted deployments and an S3-compatible adapter for cloud deployments.
-3. Access to private documents is strictly mediated through short-lived (5-minute) HMAC-signed download URLs.
-4. Uploads require server-side MIME type validation and file size restrictions.
+
+- Define a `StorageService` interface so domain code does not depend on a physical backend.
+- Bind the production implementation to `LocalStorageService` with files under `backend/uploads`.
+  S3/Cloudinary credentials are present in environment configuration, but an S3 adapter is **not**
+  wired in the current module.
+- `POST /api/v1/storage/upload` accepts base64 content, restricts MIME types and size (5 MiB),
+  checks file signatures, and stores files with safe generated keys.
+- `GET /api/v1/storage/download` verifies an HMAC-SHA256 signature over `userId:key:expiration`.
+  Links are clamped to 30–900 seconds (default 300). The signing secret is
+  `STORAGE_SIGNING_SECRET`, with a fallback to `JWT_ACCESS_SECRET` when unset.
+- Private links are user-bound; public-folder links are not. Downloads are forced to
+  `attachment` with `no-store` and restrictive CSP headers. There is no static `/uploads` route in
+  Nginx.
 
 ## Consequences
-- **Positive**: Complete privacy for sensitive student records; flexibility to swap between local storage, MinIO, AWS S3, or Cloudinary without touching business code.
-- **Negative**: Downloads must go through the signing endpoint before files can be viewed or downloaded.
+
+- Private files are only reachable through the authenticated API and an unexpired signature.
+- The local adapter requires a persistent volume; production Compose mounts `uploads_data` at
+  `/app/backend/uploads`.
+- Horizontal scaling needs shared storage (or an S3 adapter) before multiple API replicas can read
+  the same files.

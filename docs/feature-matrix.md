@@ -1,39 +1,40 @@
-# Enterprise SMS Functional Feature Matrix
+# Functional Feature Matrix (A–T)
 
-This matrix tracks the implementation status of all 20 required functional modules (Sections 5.A through 5.T of the Master Specification).
+Legend: **API present** = backend code exists and is covered by local unit tests;
+**UI shell** = a route exists but may only render data; **DB present** = Prisma model exists.
+Status reflects local verification only, not live database or full browser workflow verification.
+"Complete" is intentionally avoided where no end-to-end workflow was run.
 
----
+| Section | Module | Backend API | Frontend UI | Database | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| A | Organization & school management | `/schools`, `/authorization/contexts` | `/organization` shell | `Organization`, `School`, `Campus` | API + DB present |
+| B | Authentication & identity (JWT/MFA) | `/auth` | `/login`, `/register`, `/forgot-password`, `/settings` | `User`, `Session`, `RefreshToken`, `MfaFactor` | API + DB present; auth unit/e2e tested |
+| C | Student information system | `/students` | `/students` | `Student`, `Enrollment` | API + DB present; signed photo tested |
+| D | Admissions & enrollment | `/admissions` | Not built | `AdmissionApplication`, `AdmissionChecklistItem` | API + DB present; API tested |
+| E | Parents & guardians | `/guardians` | `/guardians` | `Guardian`, `StudentGuardian` | API + DB present |
+| F | Staff & HR / payroll | `/staff`; `/payroll` | `/staff` shell | `Staff`, `Teacher`; `PayrollRun`, `Payslip` | APIs present; payroll tested |
+| G | Academic structure | `/academic-years`, `/classes`, `/subjects` | `/academics` | `AcademicYear`, `Class`, `Subject` | API + DB present |
+| H | Timetables & scheduling | `/timetables` | `/timetables` | `TimetableEntry` | API + DB present |
+| I | Attendance management | `/attendance` | `/attendance` | `AttendanceRecord` | API + DB present |
+| J | Assignments & LMS | `/assignments` | `/assignments` | `Assignment`, `Submission` | API + DB present |
+| K | Examinations & grading | `/examinations` | `/examinations` | `Exam`, `ExamAttempt` | API + DB present |
+| L | Finance, billing & invoicing (ETB) | `/finance` | `/finance` | `Invoice`, `Payment`, `PaymentAllocation` | API + DB present |
+| M | Library management | `/library` | `/library` | `Book`, `BookCopy`, `Loan` | API + DB present |
+| N | Transport management | `/transport` | `/transport` | `Vehicle`, `Route`, `RouteStop` | API + DB present |
+| O | Inventory & facilities | `/inventory` | Not built | `SchoolAsset`, `PurchaseRequest` | API + DB present; atomic movement tested |
+| P | Communication & notifications | `/notifications`, `/communication`, `/jobs` | Toast/socket integration only | `Notification`, `Message` | APIs present; tenant tests passed |
+| Q | Discipline & health records | `/discipline-health` | `/discipline-health` | `DisciplineCase`, `HealthRecord` | API + DB present |
+| R | Documents & certificates | `/documents`, `/storage` | Student document upload/list only | `Certificate`; local files | API present; ownership tested |
+| S | Reports & analytics | `/reports` | `/reports` | Read models via Prisma aggregations | API + DB present |
+| T | Platform administration & audit | `/audit`, `/monitoring/health` | `/audit` | `AuditEvent` | API + DB present |
 
-## Functional Areas (A through T)
+## Verification notes
 
-| Section | Module | Backend API | Frontend UI | Database Model | Status |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **A** | Organization & School Management | Complete | Complete | Complete | Complete |
-| **B** | Authentication & Identity (MFA/JWT) | Complete | Complete | Complete | Complete |
-| **C** | Student Information System (SIS) | Complete | Complete | Complete | Complete |
-| **D** | Admissions & Enrollment | Complete | Complete | Complete | Complete |
-| **E** | Parents & Guardians Management | Complete | Complete | Complete | Complete |
-| **F** | Staff & Human Resources | Complete | In Progress | Complete | Core API Ready |
-| **G** | Academic Structure (Years/Classes) | Complete | Complete | Complete | Complete |
-| **H** | Timetables & Scheduling | Complete | In Progress | Complete | Core API Ready |
-| **I** | Attendance Management | Complete | Complete | Complete | Complete |
-| **J** | Assignments & LMS | Complete | In Progress | Complete | Core API Ready |
-| **K** | Examinations & Grading | Complete | Complete | Complete | Complete |
-| **L** | Finance, Billing & Invoices (ETB) | Complete | Complete | Complete | Complete |
-| **M** | Library Management | Complete | Complete | Complete | Complete |
-| **N** | Transport Management | Complete | Complete | Complete | Complete |
-| **O** | Inventory & Facilities | Complete | In Progress | Complete | Core API Ready |
-| **P** | Communication & Notifications | Complete | Complete | Complete | Complete |
-| **Q** | Discipline & Health Records | Complete | In Progress | Complete | Core API Ready |
-| **R** | Documents & Certificates | Complete | Complete | Complete | Complete |
-| **S** | Reports & Analytics (CSV Export) | Complete | Complete | Complete | Complete |
-| **T** | Platform Administration & Audit | Complete | Complete | Complete | Complete |
-
----
-
-## Operational Verification Summary
-
-- **Typecheck**: Zero TypeScript compiler warnings across all workspaces.
-- **Linting**: 100% compliant with strict Next.js and NestJS ESLint configurations.
-- **Tests**: Automated unit tests for finance arithmetic, grading logic, and pagination.
-- **Production Builds**: Backend builds with Nest CLI; Frontend compiles all 19 App Router paths.
+- Current local results: backend **20 suites / 87 tests**, frontend **4 files / 14 tests**,
+  backend e2e **1 test**, frontend e2e **3 tests**.
+- Typecheck, lint, format check, builds, Prisma validate/generate, and both e2e suites passed.
+  Lint has 0 errors and 22 backend `no-explicit-any` warnings.
+- The production Compose file does not deploy a separate BullMQ worker container; see
+  [ADR-004](decisions/ADR-004-signed-storage-and-background-jobs.md).
+- No live Postgres integration, migration application, backup/restore, container build, or load test
+  was run; see [implementation-status.md](implementation-status.md).

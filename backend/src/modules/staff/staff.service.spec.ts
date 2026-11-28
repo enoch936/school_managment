@@ -8,7 +8,13 @@ describe('StaffService', () => {
   let prisma: {
     school: { findFirst: jest.Mock; findMany: jest.Mock };
     staff: { findUnique: jest.Mock; create: jest.Mock; findMany: jest.Mock; count: jest.Mock };
-    teacher: { findUnique: jest.Mock; create: jest.Mock; findMany: jest.Mock; count: jest.Mock; findFirst: jest.Mock };
+    teacher: {
+      findUnique: jest.Mock;
+      create: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      findFirst: jest.Mock;
+    };
     teacherAssignment: { upsert: jest.Mock; findMany: jest.Mock };
   };
 
@@ -38,10 +44,7 @@ describe('StaffService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        StaffService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [StaffService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<StaffService>(StaffService);

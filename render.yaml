@@ -15,6 +15,8 @@ services:
         - pnpm-workspace.yaml
         - render.yaml
     envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
@@ -32,8 +34,12 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: https://school-management-weld-eight.vercel.app
+      - key: COOKIE_DOMAIN
+        sync: false
       - key: COOKIE_SECURE
         value: 'true'
+      - key: STORAGE_SIGNING_SECRET
+        generateValue: true
 
   - type: keyvalue
     name: sms-cache

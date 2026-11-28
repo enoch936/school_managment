@@ -42,13 +42,13 @@ export class ContextsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getAvailableContexts(principal: AuthPrincipal): Promise<AvailableContextResponse> {
-    const orgIds = [
-      ...new Set(principal.memberships.map((m) => m.organizationId).filter(Boolean)),
-    ];
+    const orgIds = [...new Set(principal.memberships.map((m) => m.organizationId).filter(Boolean))];
 
     // Platform Super Admin can see all active organizations if desired
     const organizations = await this.prisma.organization.findMany({
-      where: principal.isPlatformAdmin ? { deletedAt: null } : { id: { in: orgIds }, deletedAt: null },
+      where: principal.isPlatformAdmin
+        ? { deletedAt: null }
+        : { id: { in: orgIds }, deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -82,7 +82,8 @@ export class ContextsService {
     const now = new Date();
     const resultOrgs = organizations.map((org) => {
       const membership = principal.memberships.find((m) => m.organizationId === org.id);
-      const roleKey = membership?.roleKey ?? (principal.isPlatformAdmin ? 'platform_super_admin' : null);
+      const roleKey =
+        membership?.roleKey ?? (principal.isPlatformAdmin ? 'platform_super_admin' : null);
 
       // Filter schools if membership is explicitly scoped to a school
       let schools = org.schools;

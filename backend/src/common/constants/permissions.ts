@@ -22,10 +22,13 @@ export const PERMISSIONS = {
   // Academic structure
   ACADEMIC_YEAR_READ: 'academic-year:read',
   ACADEMIC_YEAR_MANAGE: 'academic-year:manage',
+  ACADEMIC_YEAR_OVERRIDE: 'academics:override-closed-year',
   CLASS_READ: 'class:read',
   CLASS_MANAGE: 'class:manage',
   SUBJECT_READ: 'subject:read',
   SUBJECT_MANAGE: 'subject:manage',
+  ADMISSION_READ: 'admission:read',
+  ADMISSION_MANAGE: 'admission:manage',
   TIMETABLE_READ: 'timetable:read',
   TIMETABLE_MANAGE: 'timetable:manage',
 
@@ -58,6 +61,8 @@ export const PERMISSIONS = {
   INVOICE_MANAGE: 'invoice:manage',
   PAYMENT_READ: 'payment:read',
   PAYMENT_MANAGE: 'payment:manage',
+  PAYROLL_READ: 'payroll:read',
+  PAYROLL_MANAGE: 'payroll:manage',
 
   // Library / transport / inventory
   LIBRARY_READ: 'library:read',

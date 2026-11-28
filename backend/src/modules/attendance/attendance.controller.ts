@@ -17,10 +17,7 @@ export class AttendanceController {
   @Post('bulk')
   @RequirePermissions(PERMISSIONS.ATTENDANCE_RECORD)
   @Audit('attendance.record', 'AttendanceRecord')
-  recordBulk(
-    @CurrentUser() principal: AuthPrincipal,
-    @Body() dto: BulkAttendanceDto,
-  ) {
+  recordBulk(@CurrentUser() principal: AuthPrincipal, @Body() dto: BulkAttendanceDto) {
     return this.attendance.recordBulk(principal, dto);
   }
 

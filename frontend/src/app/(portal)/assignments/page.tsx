@@ -1,11 +1,15 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Plus, Search, FileText, Calendar, Loader2, Award } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { assignmentsApi } from '@/features/assignments/api';
+import { studentsApi } from '@/features/students/api';
 import type { School, ClassEntity, Subject, Assignment, Submission } from '@/lib/api/domain';
 import { useAuthStore } from '@/lib/auth/store';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -28,12 +32,15 @@ import { formatDate } from '@/lib/utils';
 export default function AssignmentsPage() {
   const queryClient = useQueryClient();
   const hasPermission = useAuthStore((s) => s.hasPermission);
+  const principal = useAuthStore((s) => s.principal);
   const canManage = hasPermission('assignment:manage');
+  const canSubmit = Boolean(principal?.isPlatformAdmin) || hasPermission('student:read');
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
+  const [submittingAssignment, setSubmittingAssignment] = useState<Assignment | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 350);
 
@@ -65,6 +72,15 @@ export default function AssignmentsPage() {
   const classes = useMemo(() => classesQuery.data ?? [], [classesQuery.data]);
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
   const schools = useMemo(() => schoolsQuery.data ?? [], [schoolsQuery.data]);
+
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => assignmentsApi.publish(id),
+    onSuccess: () => {
+      toast.success('Assignment published');
+      void queryClient.invalidateQueries({ queryKey: ['assignments'] });
+    },
+    onError: (error: Error) => toast.error(error.message || 'Unable to publish assignment'),
+  });
 
   const rows = query.data?.data ?? [];
   const meta = query.data?.meta;
@@ -164,19 +180,40 @@ export default function AssignmentsPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary">
-                      {a._count?.submissions ?? 0} submitted
-                    </Badge>
+                    <Badge variant="secondary">{a._count?.submissions ?? 0} submitted</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedAssignment(a)}
-                      className="text-xs"
-                    >
-                      View & Grade
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      {canManage && !a.publishedAt && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-xs"
+                          disabled={publishMutation.isPending}
+                          onClick={() => publishMutation.mutate(a.id)}
+                        >
+                          Publish
+                        </Button>
+                      )}
+                      {canSubmit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-xs"
+                          onClick={() => setSubmittingAssignment(a)}
+                        >
+                          Submit
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedAssignment(a)}
+                        className="text-xs"
+                      >
+                        View {canManage ? '& Grade' : 'Details'}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -203,7 +240,15 @@ export default function AssignmentsPage() {
       {selectedAssignment && (
         <SubmissionsModal
           assignment={selectedAssignment}
+          canManage={canManage}
           onClose={() => setSelectedAssignment(null)}
+        />
+      )}
+
+      {submittingAssignment && (
+        <SubmitAssignmentModal
+          assignment={submittingAssignment}
+          onClose={() => setSubmittingAssignment(null)}
         />
       )}
     </div>
@@ -369,7 +414,7 @@ function CreateAssignmentModal({
               disabled={mutation.isPending || !title || !classId || !subjectId || !dueAt}
             >
               {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Publish Assignment
+              Create Assignment
             </Button>
           </div>
         </CardContent>
@@ -378,11 +423,118 @@ function CreateAssignmentModal({
   );
 }
 
-function SubmissionsModal({
+const submitSchema = z.object({
+  studentId: z.string().min(1, 'Select a student'),
+  content: z.string().min(1, 'Enter your submission'),
+});
+
+type SubmitValues = z.infer<typeof submitSchema>;
+
+function SubmitAssignmentModal({
   assignment,
   onClose,
 }: {
   assignment: Assignment;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm<SubmitValues>({
+    resolver: zodResolver(submitSchema),
+    defaultValues: { studentId: '', content: '' },
+  });
+
+  const studentsQuery = useQuery({
+    queryKey: ['students-quick'],
+    queryFn: () => studentsApi.list({ pageSize: 50 }),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: SubmitValues) => assignmentsApi.submit(assignment.id, values),
+    onSuccess: () => {
+      toast.success('Submission saved');
+      void queryClient.invalidateQueries({ queryKey: ['submissions', assignment.id] });
+      void queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      onClose();
+    },
+    onError: (cause: Error) => setError(cause.message || 'Unable to submit assignment'),
+  });
+
+  const onSubmit = form.handleSubmit((values) => {
+    setError(null);
+    mutation.mutate(values);
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+      <Card className="w-full max-w-lg shadow-xl">
+        <CardHeader>
+          <CardTitle>Submit assignment</CardTitle>
+          <p className="text-xs text-muted-foreground">{assignment.title}</p>
+        </CardHeader>
+        <CardContent>
+          <form className="space-y-4" onSubmit={onSubmit} noValidate>
+            <div className="space-y-2">
+              <Label htmlFor="submit-student">Student</Label>
+              <select
+                id="submit-student"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                {...form.register('studentId')}
+              >
+                <option value="">Select student</option>
+                {(studentsQuery.data?.data ?? []).map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.firstName} {student.lastName} ({student.studentNumber})
+                  </option>
+                ))}
+              </select>
+              {form.formState.errors.studentId && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.studentId.message}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="submit-content">Submission</Label>
+              <textarea
+                id="submit-content"
+                rows={5}
+                className="w-full rounded-md border border-input bg-background p-2 text-sm"
+                placeholder="Paste your answer or notes"
+                {...form.register('content')}
+              />
+              {form.formState.errors.content && (
+                <p className="text-sm text-destructive">{form.formState.errors.content.message}</p>
+              )}
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={mutation.isPending || studentsQuery.isLoading}>
+                {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Submit
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SubmissionsModal({
+  assignment,
+  canManage,
+  onClose,
+}: {
+  assignment: Assignment;
+  canManage: boolean;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -461,33 +613,43 @@ function SubmissionsModal({
                   <TableCell className="font-medium">
                     {sub.student?.firstName} {sub.student?.lastName}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {sub.student?.studentNumber}
-                  </TableCell>
+                  <TableCell className="font-mono text-xs">{sub.student?.studentNumber}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {sub.submittedAt ? formatDate(sub.submittedAt) : '—'}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={sub.status === 'GRADED' ? 'success' : sub.status === 'LATE' ? 'warning' : 'secondary'}>
+                    <Badge
+                      variant={
+                        sub.status === 'GRADED'
+                          ? 'success'
+                          : sub.status === 'LATE'
+                            ? 'warning'
+                            : 'secondary'
+                      }
+                    >
                       {sub.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="font-mono text-sm">
-                    {sub.score !== null && sub.score !== undefined ? `${sub.score} / ${assignment.maxScore}` : '—'}
+                    {sub.score !== null && sub.score !== undefined
+                      ? `${sub.score} / ${assignment.maxScore}`
+                      : '—'}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-xs"
-                      onClick={() => {
-                        setGradingSubmission(sub);
-                        setScore(sub.score ?? 0);
-                        setFeedback(sub.feedback ?? '');
-                      }}
-                    >
-                      <Award className="mr-1 h-3.5 w-3.5" /> Grade
-                    </Button>
+                    {canManage && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs"
+                        onClick={() => {
+                          setGradingSubmission(sub);
+                          setScore(sub.score ?? 0);
+                          setFeedback(sub.feedback ?? '');
+                        }}
+                      >
+                        <Award className="mr-1 h-3.5 w-3.5" /> Grade
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

@@ -71,7 +71,8 @@ export class LibraryService {
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
 
     const where: Prisma.BookWhereInput = {
-      schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+      schoolId:
+        query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
       ...(query.category ? { category: query.category } : {}),
       ...(query.search
         ? {
@@ -116,7 +117,11 @@ export class LibraryService {
     }
 
     if (book.copies.length === 0) {
-      throw new DomainException('NO_COPIES_AVAILABLE', 'No available copies of this book to loan', HttpStatus.CONFLICT);
+      throw new DomainException(
+        'NO_COPIES_AVAILABLE',
+        'No available copies of this book to loan',
+        HttpStatus.CONFLICT,
+      );
     }
 
     const availableCopy = book.copies[0];
@@ -153,7 +158,11 @@ export class LibraryService {
     }
 
     if (loan.status === LoanStatus.RETURNED) {
-      throw new DomainException('ALREADY_RETURNED', 'This loan is already returned', HttpStatus.BAD_REQUEST);
+      throw new DomainException(
+        'ALREADY_RETURNED',
+        'This loan is already returned',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -181,7 +190,10 @@ export class LibraryService {
     const where: Prisma.LoanWhereInput = {
       bookCopy: {
         book: {
-          schoolId: query.schoolId ? query.schoolId : { in: schoolIds },
+          schoolId:
+            query.schoolId && schoolIds.includes(query.schoolId)
+              ? query.schoolId
+              : { in: schoolIds },
         },
       },
       ...(query.status ? { status: query.status } : {}),

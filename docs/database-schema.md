@@ -1,8 +1,10 @@
-# Database Schema & Relational Integrity
+# Database Schema
 
-## 1. Overview & Core Philosophy
+## 1. Overview
 
-The School Management System (SMS) database is architected on PostgreSQL 18 using Prisma ORM. It models a multi-tenant, multi-campus, academic-year-aware enterprise educational hierarchy.
+Prisma 6 manages a PostgreSQL database. Local and production Compose both use PostgreSQL **16**
+(`postgres:16-alpine`). The datasource declares `url = env("DATABASE_URL")` and
+`directUrl = env("DATABASE_URL_UNPOOLED")`; the latter is required for migrations.
 
 ```mermaid
 erDiagram
@@ -10,10 +12,6 @@ erDiagram
     Organization ||--o{ Membership : scopes
     School ||--o{ Campus : contains
     School ||--o{ AcademicYear : conducts
-    School ||--o{ Student : registers
-    School ||--o{ Teacher : employs
-    School ||--o{ Invoice : bills
-    AcademicYear ||--o{ Term : divides
     AcademicYear ||--o{ Class : schedules
     Class ||--o{ Enrollment : contains
     Student ||--o{ Enrollment : joins
@@ -21,55 +19,55 @@ erDiagram
     Student ||--o{ Invoice : receives
     Invoice ||--o{ PaymentAllocation : settles
     Payment ||--o{ PaymentAllocation : funds
+    School ||--o{ SchoolAsset : tracks
+    School ||--o{ PurchaseRequest : requests
+    Staff ||--o{ Payslip : paid_by
+    PayrollRun ||--o{ Payslip : contains
+    Student ||--o{ AdmissionApplication : applies
+    AdmissionApplication ||--o{ AdmissionChecklistItem : requires
 ```
 
----
+## 2. Conventions
 
-## 2. Key Design Standards
+- Primary keys are UUID strings (`@default(uuid())`), reducing enumeration risk but not replacing
+  authorization checks.
+- Tenant-owned rows are reachable from `Organization`, usually through `organizationId` and/or a
+  `schoolId` foreign key. The application supplies those predicates from the validated principal;
+  there is no database RLS policy.
+- Money uses integer **minor units** (`totalMinor`, `balanceMinor`, `amountMinor`, etc.) with ETB as
+  the default currency.
+- Many entities use soft deletion via `deletedAt`.
+- Most temporal fields use `@db.Timestamptz(6)`.
 
-### 2.1 Identifier & Primary Key Strategy
-- **Text-based UUID primary keys**: `id String @id @default(uuid())` across all entities to prevent ID enumeration vulnerabilities (BOLA/IDOR).
-- Foreign keys consistently reference string UUIDs with cascade or set-null constraints where appropriate.
+## 3. Core entity catalog
 
-### 2.2 Multi-Tenant Organization Scoping
-- Top-level tenant context is established by `Organization`.
-- Every tenant-scoped query resolves `organizationId` from the authenticated principal token—never trusted from client input.
-- Schools and campus entities enforce strict organizational ownership:
-  ```prisma
-  @@unique([organizationId, code])
-  @@index([organizationId])
-  ```
-
-### 2.3 Financial Precision & Minor Units
-- All financial balances, invoices, unit prices, and payments are strictly modeled as **integer minor units** (e.g., 50000 = 500.00 ETB) to eliminate binary floating-point rounding errors.
-- Entities: `subtotalMinor`, `discountMinor`, `taxMinor`, `totalMinor`, `paidMinor`, `balanceMinor`, `amountMinor`.
-- Multi-currency support: Default currency is Ethiopian Birr (`ETB`) with configurable per-school ISO-4217 currencies.
-
-### 2.4 Timezone-Aware Timestamps
-- All temporal fields use PostgreSQL `TIMESTAMPTZ(6)`: `createdAt`, `updatedAt`, `startsAt`, `endsAt`, `paidAt`, `dueAt`.
-
----
-
-## 3. Entity Catalog
-
-| Entity | Primary Responsibility | Key Constraints & Indices |
+| Entity | Responsibility | Notable constraint |
 | :--- | :--- | :--- |
-| `Organization` | Highest tenancy root | `@@index([slug])`, `@@index([isActive])` |
-| `School` | Institutional legal entity | `@@unique([organizationId, code])` |
-| `Campus` | Physical school location/branch | `@@unique([schoolId, code])` |
-| `User` | Global identity / credentials | `@@unique([email])` |
-| `Membership` | User role per Org/School/Campus | `@@unique([userId, organizationId, schoolId, campusId, roleId])` |
-| `AcademicYear` | Yearly calendar boundary | `@@unique([schoolId, name])` |
-| `Class` | Class group with capacity | `@@unique([academicYearId, name])` |
-| `Student` | Student record with SIS metadata | `@@unique([schoolId, studentNumber])` |
-| `Guardian` | Parent/guardian contact info | `@@index([schoolId])` |
-| `StudentGuardian`| M:N child-guardian links | `@@unique([studentId, guardianId])` |
-| `AttendanceRecord`| Daily / per-period attendance marks | `@@unique([studentId, date, period])`, `@@index([schoolId, date])` |
-| `Exam` | Standardized test / exam definition | `@@index([schoolId, status])` |
-| `ExamAttempt` | Student exam result / percentage | `@@unique([examId, studentId])` |
-| `Invoice` | Billable school fees & installments | `@@unique([schoolId, invoiceNumber])`, `@@index([studentId])` |
-| `Payment` | Receipted financial collection | `@@unique([schoolId, receiptNumber])`, `@@unique([idempotencyKey])` |
-| `Book` / `BookCopy` | Library textbook catalog & barcodes | `@@index([schoolId])`, `@@unique([barcode])` |
-| `Loan` | Book borrowing & return lifecycle | `@@index([studentId, status])` |
-| `Vehicle` / `Route`| School bus fleet & transit lines | `@@unique([schoolId, plateNumber])` |
-| `AuditEvent` | Immutable security log entries | `@@index([organizationId, createdAt])` |
+| `Organization` | Tenant root | Unique slug |
+| `School`, `Campus` | Institution hierarchy | Unique `(organizationId, code)`, `(schoolId, code)` |
+| `User`, `UserOrganization`, `Membership`, `UserRole` | Identity and tenancy | Membership unique by user/org/school/campus/role |
+| `Role`, `Permission`, `RolePermission` | RBAC catalog | Unique `(organizationId, key)` for roles |
+| `Session`, `RefreshToken`, `MfaFactor` | Auth state | Refresh tokens stored hashed, in families |
+| `AcademicYear`, `Term`, `Class`, `Subject`, `Section` | Academic structure | Per-school scoping |
+| `Student`, `Enrollment`, `Guardian`, `StudentGuardian` | SIS and relationships | Unique student numbers, enrollment per year |
+| `AttendanceRecord`, `Assignment`, `Submission`, `Exam`, `ExamAttempt` | Learning records | Status/date indexes |
+| `Invoice`, `Payment`, `PaymentAllocation`, `FeeStructure` | Finance | Idempotency keys and minor units |
+| `Book`, `BookCopy`, `Loan`, `Vehicle`, `Route`, `RouteStop` | Library and transport | Barcodes / route assignments |
+| `AuditEvent`, `Notification`, `Message` | Audit and communication | Organization-scoped indexes |
+
+## 4. Extended operations migration
+
+Migration `20261128000000_extended_operations` adds seven models:
+
+| Model | Purpose |
+| :--- | :--- |
+| `AdmissionApplication` | Applicant pipeline linked to a school |
+| `AdmissionChecklistItem` | Per-application requirements |
+| `Certificate` | Issued student/institution certificates |
+| `SchoolAsset` | Inventory/facilities asset records |
+| `PurchaseRequest` | Procurement approval workflow |
+| `PayrollRun` | Payroll period and approval state |
+| `Payslip` | Per-staff payroll line items |
+
+These models were added by another agent in this phase. Their API groups are present but no test
+results are asserted here. See [implementation-status.md](implementation-status.md).

@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
@@ -25,29 +16,20 @@ export class TimetablesController {
   @Post()
   @RequirePermissions(PERMISSIONS.TIMETABLE_MANAGE)
   @Audit('timetable.create', 'TimetableEntry')
-  createEntry(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: CreateTimetableEntryDto,
-  ) {
+  createEntry(@ActiveTenant() tenant: TenantContext, @Body() dto: CreateTimetableEntryDto) {
     return this.timetablesService.createEntry(tenant.organizationId, dto);
   }
 
   @Get()
   @RequirePermissions(PERMISSIONS.TIMETABLE_READ)
-  findAll(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() query: TimetableQueryDto,
-  ) {
+  findAll(@ActiveTenant() tenant: TenantContext, @Query() query: TimetableQueryDto) {
     return this.timetablesService.findAll(tenant.organizationId, query);
   }
 
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.TIMETABLE_MANAGE)
   @Audit('timetable.delete', 'TimetableEntry')
-  deleteEntry(
-    @ActiveTenant() tenant: TenantContext,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  deleteEntry(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.timetablesService.deleteEntry(tenant.organizationId, id);
   }
 }

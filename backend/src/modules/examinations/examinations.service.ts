@@ -158,7 +158,11 @@ export class ExaminationsService {
 
     // Multi-dimensional authorization check: teacher assignment, year boundary, exam state
     await this.resourceAuth.assertTeacherAssignment(principal, exam.classId, exam.subjectId);
-    await this.resourceAuth.assertAcademicYearMutable(principal, exam.academicYearId, exam.schoolId);
+    await this.resourceAuth.assertAcademicYearMutable(
+      principal,
+      exam.academicYearId,
+      exam.schoolId,
+    );
     this.resourceAuth.assertRecordStateMutable('Exam', exam.status, 'recordGrade', principal);
 
     const student = await this.prisma.student.findFirst({

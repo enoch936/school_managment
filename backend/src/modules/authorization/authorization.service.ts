@@ -1,7 +1,10 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CacheService } from '../../infrastructure/cache/cache.service';
-import type { AuthPrincipal, MembershipPrincipal } from '../../common/interfaces/auth-principal.interface';
+import type {
+  AuthPrincipal,
+  MembershipPrincipal,
+} from '../../common/interfaces/auth-principal.interface';
 
 const PRINCIPAL_CACHE_TTL = 60;
 
@@ -98,9 +101,7 @@ export class AuthorizationService {
       : [];
     const roleKeyById = new Map(roleKeys.map((r) => [r.id, r.key]));
 
-    const permissions = [
-      ...new Set(rolePermissions.flatMap((rp) => rp.permission.key)),
-    ];
+    const permissions = [...new Set(rolePermissions.flatMap((rp) => rp.permission.key))];
 
     const memberships: MembershipPrincipal[] = user.memberships.map((m) => ({
       membershipId: m.id,
@@ -141,8 +142,7 @@ export class AuthorizationService {
 
     let active = null as MembershipPrincipal | null;
     if (requestedOrganizationId) {
-      active =
-        cached.memberships.find((m) => m.organizationId === requestedOrganizationId) ?? null;
+      active = cached.memberships.find((m) => m.organizationId === requestedOrganizationId) ?? null;
       if (!active && !isPlatformAdmin) {
         throw new UnauthorizedException('You are not a member of the requested organization');
       }
@@ -166,7 +166,9 @@ export class AuthorizationService {
         if (school) {
           // If the user's membership restricts them to a specific school, ensure it matches
           if (active?.schoolId && active.schoolId !== requestedSchoolId && !isPlatformAdmin) {
-            throw new UnauthorizedException('You do not have authorization for the requested school');
+            throw new UnauthorizedException(
+              'You do not have authorization for the requested school',
+            );
           }
           resolvedSchoolId = school.id;
         }
@@ -190,7 +192,9 @@ export class AuthorizationService {
         });
         if (campus) {
           if (active?.campusId && active.campusId !== requestedCampusId && !isPlatformAdmin) {
-            throw new UnauthorizedException('You do not have authorization for the requested campus');
+            throw new UnauthorizedException(
+              'You do not have authorization for the requested campus',
+            );
           }
           resolvedCampusId = campus.id;
         }

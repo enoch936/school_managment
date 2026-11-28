@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../../common/pagination/pagination.dto';
@@ -23,10 +16,7 @@ export class NotificationsController {
   }
 
   @Patch(':id/read')
-  markRead(
-    @CurrentUser('userId') userId: string,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  markRead(@CurrentUser('userId') userId: string, @Param('id', new ParseUUIDPipe()) id: string) {
     return this.notifications.markRead(userId, id);
   }
 }

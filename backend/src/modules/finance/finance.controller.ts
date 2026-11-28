@@ -1,12 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
@@ -28,48 +20,33 @@ export class FinanceController {
 
   @Get('summary')
   @RequirePermissions(PERMISSIONS.INVOICE_READ)
-  getSummary(
-    @ActiveTenant() tenant: TenantContext,
-    @Query('schoolId') schoolId?: string,
-  ) {
+  getSummary(@ActiveTenant() tenant: TenantContext, @Query('schoolId') schoolId?: string) {
     return this.finance.getSummary(tenant.organizationId, schoolId);
   }
 
   @Post('fee-structures')
   @RequirePermissions(PERMISSIONS.FEE_MANAGE)
   @Audit('fee_structure.create', 'FeeStructure')
-  createFeeStructure(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: CreateFeeStructureDto,
-  ) {
+  createFeeStructure(@ActiveTenant() tenant: TenantContext, @Body() dto: CreateFeeStructureDto) {
     return this.finance.createFeeStructure(tenant.organizationId, dto);
   }
 
   @Get('fee-structures')
   @RequirePermissions(PERMISSIONS.FEE_READ)
-  getFeeStructures(
-    @ActiveTenant() tenant: TenantContext,
-    @Query('schoolId') schoolId?: string,
-  ) {
+  getFeeStructures(@ActiveTenant() tenant: TenantContext, @Query('schoolId') schoolId?: string) {
     return this.finance.getFeeStructures(tenant.organizationId, schoolId);
   }
 
   @Post('invoices')
   @RequirePermissions(PERMISSIONS.INVOICE_MANAGE)
   @Audit('invoice.create', 'Invoice')
-  createInvoice(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: CreateInvoiceDto,
-  ) {
+  createInvoice(@ActiveTenant() tenant: TenantContext, @Body() dto: CreateInvoiceDto) {
     return this.finance.createInvoice(tenant.organizationId, dto);
   }
 
   @Get('invoices')
   @RequirePermissions(PERMISSIONS.INVOICE_READ)
-  getInvoices(
-    @ActiveTenant() tenant: TenantContext,
-    @Query() query: FinanceQueryDto,
-  ) {
+  getInvoices(@ActiveTenant() tenant: TenantContext, @Query() query: FinanceQueryDto) {
     return this.finance.getInvoices(tenant.organizationId, query);
   }
 
@@ -85,10 +62,7 @@ export class FinanceController {
   @Post('payments')
   @RequirePermissions(PERMISSIONS.PAYMENT_MANAGE)
   @Audit('payment.record', 'Payment')
-  recordPayment(
-    @ActiveTenant() tenant: TenantContext,
-    @Body() dto: RecordPaymentDto,
-  ) {
+  recordPayment(@ActiveTenant() tenant: TenantContext, @Body() dto: RecordPaymentDto) {
     return this.finance.recordPayment(tenant.organizationId, dto);
   }
 }

@@ -194,9 +194,7 @@ export function PortalHeader() {
                 ))}
               </select>
             ) : (
-              <span className="font-medium text-foreground">
-                {currentSchool?.name ?? 'School'}
-              </span>
+              <span className="font-medium text-foreground">{currentSchool?.name ?? 'School'}</span>
             )}
           </div>
         )}
@@ -246,7 +244,10 @@ export function PortalHeader() {
 
         {/* Closed Academic Year Alert Pill */}
         {isClosedYear && (
-          <Badge variant="outline" className="gap-1 border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+          <Badge
+            variant="outline"
+            className="gap-1 border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+          >
             <ShieldAlert className="h-3 w-3" />
             Historical View (Read-Only)
           </Badge>
@@ -256,7 +257,10 @@ export function PortalHeader() {
       <div className="flex-1" />
 
       {/* Role Pill */}
-      <Badge variant="secondary" className="hidden sm:inline-flex font-medium text-xs px-2.5 py-0.5">
+      <Badge
+        variant="secondary"
+        className="hidden sm:inline-flex font-medium text-xs px-2.5 py-0.5"
+      >
         {activeRoleName}
       </Badge>
 
@@ -286,9 +290,7 @@ export function PortalHeader() {
                 {user?.firstName} {user?.lastName}
               </span>
               <span className="text-xs font-normal text-muted-foreground">{user?.email}</span>
-              <span className="mt-1 text-[11px] font-medium text-primary">
-                {activeRoleName}
-              </span>
+              <span className="mt-1 text-[11px] font-medium text-primary">{activeRoleName}</span>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -304,7 +306,11 @@ export function PortalHeader() {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} aria-hidden />
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
           <div className="absolute inset-y-0 left-0">
             <Sidebar onNavigate={() => setMobileOpen(false)} />
           </div>

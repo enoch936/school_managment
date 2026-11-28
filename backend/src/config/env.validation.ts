@@ -27,6 +27,9 @@ export const envSchema = z.object({
   COOKIE_DOMAIN: z.string().default('localhost'),
   COOKIE_SECURE: booleanish.default('false'),
 
+  ENCRYPTION_KEY: z.string().optional().default(''),
+  STORAGE_SIGNING_SECRET: z.string().optional().default(''),
+
   MFA_ISSUER: z.string().default('SchoolManagement'),
 
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
@@ -46,6 +49,20 @@ export const envSchema = z.object({
   MAIL_USER: z.string().optional().default(''),
   MAIL_PASSWORD: z.string().optional().default(''),
   MAIL_FROM: z.string().default('School Management <no-reply@example.com>'),
+
+  EMAIL_API_URL: z
+    .string()
+    .optional()
+    .default('')
+    .refine(
+      (value) => !value || /^https?:\/\//i.test(value),
+      'EMAIL_API_URL must be an http(s) URL',
+    ),
+  EMAIL_API_TOKEN: z.string().optional().default(''),
+  EMAIL_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+
+  QUEUE_WORKERS_ENABLED: booleanish.default('true'),
+  QUEUE_CONCURRENCY: z.coerce.number().int().positive().max(20).default(2),
 
   THROTTLE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),

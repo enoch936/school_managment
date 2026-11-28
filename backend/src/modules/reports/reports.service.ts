@@ -91,9 +91,7 @@ export class ReportsService {
 
     const total = records.length;
     const attendanceRate =
-      total > 0
-        ? Math.round(((counts.PRESENT + counts.LATE * 0.5) / total) * 100)
-        : 100;
+      total > 0 ? Math.round(((counts.PRESENT + counts.LATE * 0.5) / total) * 100) : 100;
 
     return {
       totalRecords: total,
@@ -140,9 +138,7 @@ export class ReportsService {
       totalCollectedMinor,
       totalOutstandingMinor,
       collectionEfficiency:
-        totalInvoicedMinor > 0
-          ? Math.round((totalCollectedMinor / totalInvoicedMinor) * 100)
-          : 0,
+        totalInvoicedMinor > 0 ? Math.round((totalCollectedMinor / totalInvoicedMinor) * 100) : 0,
       statusCounts,
     };
   }

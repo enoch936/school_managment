@@ -3,6 +3,7 @@ export interface UploadOptions {
   allowedMimeTypes?: string[];
   maxSizeBytes?: number;
   isSensitive?: boolean;
+  ownerId?: string;
 }
 
 export interface UploadResult {
@@ -20,7 +21,20 @@ export interface StorageService {
     options?: UploadOptions,
   ): Promise<UploadResult>;
 
-  getSignedDownloadUrl(key: string, expiresInSeconds?: number): Promise<string>;
+  getSignedDownloadUrl(
+    key: string,
+    expiresInSeconds?: number,
+    userId?: string | null,
+  ): Promise<string>;
+
+  verifySignedDownloadUrl(
+    key: string,
+    expiresAt: number,
+    signature: string,
+    userId?: string | null,
+  ): boolean;
+
+  read(key: string): Promise<{ buffer: Buffer; mimeType: string }>;
 
   delete(key: string): Promise<void>;
 }

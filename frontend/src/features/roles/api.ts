@@ -21,9 +21,15 @@ export interface RoleItem {
 export const rolesApi = {
   listRoles: (): Promise<RoleItem[]> => api.get<RoleItem[]>('/roles'),
   listPermissions: (): Promise<PermissionItem[]> => api.get<PermissionItem[]>('/permissions'),
-  createRole: (payload: { name: string; key: string; description?: string; permissionKeys: string[] }) =>
-    api.post<RoleItem>('/roles', payload),
-  updateRole: (id: string, payload: { name?: string; description?: string; permissionKeys?: string[] }) =>
-    api.patch<RoleItem>(`/roles/${id}`, payload),
+  createRole: (payload: {
+    name: string;
+    key: string;
+    description?: string;
+    permissionKeys: string[];
+  }) => api.post<RoleItem>('/roles', payload),
+  updateRole: (
+    id: string,
+    payload: { name?: string; description?: string; permissionKeys?: string[] },
+  ) => api.patch<RoleItem>(`/roles/${id}`, payload),
   deleteRole: (id: string) => api.delete<{ success: boolean; id: string }>(`/roles/${id}`),
 };
