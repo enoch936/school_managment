@@ -72,4 +72,5 @@ pnpm dev
 - [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Deployment](docs/deployment.md)
 - [Backup & recovery](docs/backup-and-recovery.md) · [Operations](docs/operations-runbook.md) · [Performance](docs/performance-and-scaling.md)
 - [Feature matrix](docs/feature-matrix.md) · [Implementation status](docs/implementation-status.md)
+- [Student Portal master specification](docs/student-portal-specification.md) · [Roles & permissions](docs/user-roles-and-permissions.md)
 - [ADRs](docs/decisions/) — including [ADR-004](docs/decisions/ADR-004-signed-storage-and-background-jobs.md)

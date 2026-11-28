@@ -74,6 +74,7 @@ pages. Several portal pages remain thin data-display shells; see `feature-matrix
   school-scoped keys.
 - Backend e2e passes but Jest reports an open handle after completion; the Nest app is closed in
   `afterAll`, so this likely comes from remaining infrastructure clients.
+- Student Portal capabilities are now bound by `docs/student-portal-specification.md`, and the baseline permission catalog/seed roles are integrated. Most advanced workflows still need authoritative backend models, endpoints, tenant-scoped UI, and tests before they can be reported as implemented.
 - `scripts/load-test.k6.js` is a synthetic ramped probe, not proof of 100k-user capacity.
 
 ## 5. CI

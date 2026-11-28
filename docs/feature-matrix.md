@@ -28,6 +28,10 @@ Status reflects local verification only, not live database or full browser workf
 | S | Reports & analytics | `/reports` | `/reports` | Read models via Prisma aggregations | API + DB present |
 | T | Platform administration & audit | `/audit`, `/monitoring/health` | `/audit` | `AuditEvent` | API + DB present |
 
+## Mandatory Student Portal specification
+
+The Student Portal is governed by [student-portal-specification.md](student-portal-specification.md). The baseline permission catalog and seeded student-derived roles are integrated, but the listed workflows remain planned until authoritative backend endpoints, tenant-scoped UI, and tests exist. Do not present them as complete in this matrix.
+
 ## Verification notes
 
 - Current local results: backend **20 suites / 87 tests**, frontend **4 files / 14 tests**,
