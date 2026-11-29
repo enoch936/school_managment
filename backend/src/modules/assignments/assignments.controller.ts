@@ -29,14 +29,14 @@ export class AssignmentsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_READ)
-  findAll(@ActiveTenant() tenant: TenantContext, @Query() query: AssignmentQueryDto) {
-    return this.assignmentsService.findAll(tenant.organizationId, query);
+  findAll(@CurrentUser() principal: AuthPrincipal, @Query() query: AssignmentQueryDto) {
+    return this.assignmentsService.findAll(principal, query);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_READ)
-  findOne(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.assignmentsService.findOne(tenant.organizationId, id);
+  findOne(@CurrentUser() principal: AuthPrincipal, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.assignmentsService.findOneForPrincipal(principal, id);
   }
 
   @Post(':id/publish')
@@ -60,10 +60,10 @@ export class AssignmentsController {
   @Get(':id/submissions')
   @RequirePermissions(PERMISSIONS.ASSIGNMENT_READ)
   listSubmissions(
-    @ActiveTenant() tenant: TenantContext,
+    @CurrentUser() principal: AuthPrincipal,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.assignmentsService.listSubmissions(tenant.organizationId, id);
+    return this.assignmentsService.listSubmissionsForPrincipal(principal, id);
   }
 
   @Patch(':id/submissions/:submissionId/grade')

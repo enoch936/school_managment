@@ -193,6 +193,44 @@ enum TicketStatus {
   CLOSED
 }
 
+enum ServiceRequestStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_STUDENT
+  RESOLVED
+  REJECTED
+  CLOSED
+}
+
+enum ServiceRequestCategory {
+  ACADEMIC
+  ATTENDANCE
+  DOCUMENT
+  TRANSPORT
+  LIBRARY
+  TECHNOLOGY
+  SAFETY
+  COUNSELING
+  FINANCIAL
+  OTHER
+}
+
+enum AppealStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  INFORMATION_REQUIRED
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+enum AppealResultType {
+  EXAM
+  ASSIGNMENT
+  ATTENDANCE
+  OTHER
+}
+
 enum NotificationChannel {
   IN_APP
   EMAIL
@@ -350,6 +388,8 @@ model School {
   assets            SchoolAsset[]
   purchaseRequests  PurchaseRequest[]
   payrollRuns       PayrollRun[]
+  studentServiceRequests StudentServiceRequest[]
+  studentAppeals    StudentAppeal[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -876,6 +916,8 @@ model Student {
   transportAssignment TransportAssignment?
   admissionApplications AdmissionApplication[]
   certificates Certificate[]
+  serviceRequests StudentServiceRequest[]
+  appeals       StudentAppeal[]
 
   @@unique([schoolId, studentNumber])
   @@index([schoolId, status])
@@ -1623,6 +1665,61 @@ model Message {
   @@index([recipientId, readAt])
   @@index([senderId])
   @@index([organizationId, recipientId])
+}
+
+model StudentServiceRequest {
+  id             String                  @id @default(uuid())
+  schoolId       String
+  studentId      String
+  submittedById  String
+  referenceNumber String                 @unique
+  category       ServiceRequestCategory @default(OTHER)
+  priority       String                  @default("NORMAL")
+  subject        String
+  description    String
+  status         ServiceRequestStatus    @default(OPEN)
+  attachments    Json                    @default("[]")
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?               @db.Timestamptz(6)
+  resolvedAt     DateTime?               @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+  @@index([schoolId, status])
+}
+
+model StudentAppeal {
+  id              String          @id @default(uuid())
+  schoolId        String
+  studentId       String
+  submittedById   String
+  referenceNumber String          @unique
+  resultType      AppealResultType
+  resultId        String?
+  resultTitle     String
+  originalResult  String?
+  requestedOutcome String
+  reason          String
+  status          AppealStatus    @default(SUBMITTED)
+  attachments     Json            @default("[]")
+  reviewNote      String?
+  reviewerId      String?
+  decisionNote    String?
+  revisedResult   String?
+  decidedAt       DateTime?       @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+  @@index([schoolId, status])
 }
 
 // ---------------------------------------------------------------------------

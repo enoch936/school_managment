@@ -1,4 +1,4 @@
-import { Injectable, HttpStatus } from '@nestjs/common';
+import { ForbiddenException, Injectable, HttpStatus } from '@nestjs/common';
 import { AttemptStatus, ExamStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DomainException, NotFoundException } from '../../common/exceptions/domain.exception';
@@ -6,6 +6,14 @@ import { paginate } from '../../common/pagination/pagination.dto';
 import { ResourceAuthorizationService } from '../authorization/resource-authorization.service';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 import { CreateExamDto, ExamQueryDto, RecordGradeDto, UpdateExamDto } from './dto/examination.dto';
+
+const STUDENT_VISIBLE_EXAM_STATUSES: ExamStatus[] = [
+  ExamStatus.SCHEDULED,
+  ExamStatus.PUBLISHED,
+  ExamStatus.ONGOING,
+  ExamStatus.GRADED,
+  ExamStatus.ARCHIVED,
+];
 
 @Injectable()
 export class ExaminationsService {
@@ -36,6 +44,51 @@ export class ExaminationsService {
     }
   }
 
+  private isRestrictedStudent(principal: AuthPrincipal): boolean {
+    const roles = new Set(principal.memberships.map((m) => m.roleKey));
+    const isAdmin =
+      principal.isPlatformAdmin ||
+      [
+        'school_owner',
+        'school_admin',
+        'principal',
+        'vice_principal',
+        'registrar',
+        'exam_officer',
+      ].some((role) => roles.has(role));
+    return roles.has('student') && !isAdmin;
+  }
+
+  private async getOwnStudentId(principal: AuthPrincipal): Promise<string | null> {
+    if (!this.isRestrictedStudent(principal)) return null;
+    const student = await this.prisma.student.findFirst({
+      where: { userId: principal.userId, deletedAt: null },
+      select: { id: true },
+    });
+    return student?.id ?? null;
+  }
+
+  private async assertStudentCanViewExam(
+    principal: AuthPrincipal,
+    exam: { classId: string; status: ExamStatus },
+  ) {
+    if (!this.isRestrictedStudent(principal)) return;
+    if (!STUDENT_VISIBLE_EXAM_STATUSES.includes(exam.status)) {
+      throw new ForbiddenException('This examination is not published to students');
+    }
+
+    const student = await this.prisma.student.findFirst({
+      where: { userId: principal.userId, deletedAt: null },
+      select: { enrollments: { where: { status: 'ACTIVE' }, select: { classId: true } } },
+    });
+    if (
+      !student ||
+      !student.enrollments.some((enrollment) => enrollment.classId === exam.classId)
+    ) {
+      throw new ForbiddenException('This examination is not assigned to your class');
+    }
+  }
+
   async create(principal: AuthPrincipal, dto: CreateExamDto) {
     const organizationId = principal.activeOrganizationId ?? '';
     await this.resourceAuth.assertSchoolScope(principal, dto.schoolId);
@@ -61,10 +114,30 @@ export class ExaminationsService {
     });
   }
 
-  async findAll(organizationId: string, query: ExamQueryDto) {
+  async findAll(principal: AuthPrincipal, query: ExamQueryDto) {
+    const organizationId = principal.activeOrganizationId ?? '';
+
+    if (this.isRestrictedStudent(principal)) {
+      const student = await this.prisma.student.findFirst({
+        where: { userId: principal.userId, deletedAt: null },
+        select: { enrollments: { where: { status: 'ACTIVE' }, select: { classId: true } } },
+      });
+      const classIds = student?.enrollments.map((enrollment) => enrollment.classId) ?? [];
+      if (!student || !classIds.length) return paginate([], 0, query.page, query.pageSize);
+      return this.findAllForClassIds(principal, query, classIds, organizationId);
+    }
+
+    return this.findAllForClassIds(principal, query, undefined, organizationId);
+  }
+
+  private async findAllForClassIds(
+    principal: AuthPrincipal,
+    query: ExamQueryDto,
+    classIds: string[] | undefined,
+    organizationId: string,
+  ) {
     const skip = (query.page - 1) * query.pageSize;
     const take = query.pageSize;
-
     const where: Prisma.ExamWhereInput = {
       deletedAt: null,
       class: {
@@ -73,9 +146,18 @@ export class ExaminationsService {
           ...(query.schoolId ? { id: query.schoolId } : {}),
         },
       },
-      ...(query.classId ? { classId: query.classId } : {}),
+      ...(query.classId
+        ? { classId: query.classId }
+        : classIds
+          ? { classId: { in: classIds } }
+          : {}),
+      ...(this.isRestrictedStudent(principal)
+        ? {
+            status: { in: STUDENT_VISIBLE_EXAM_STATUSES },
+          }
+        : {}),
       ...(query.subjectId ? { subjectId: query.subjectId } : {}),
-      ...(query.status ? { status: query.status } : {}),
+      ...(this.isRestrictedStudent(principal) || !query.status ? {} : { status: query.status }),
     };
 
     const total = await this.prisma.exam.count({ where });
@@ -119,6 +201,19 @@ export class ExaminationsService {
     }
 
     return exam;
+  }
+
+  async findOneForPrincipal(principal: AuthPrincipal, id: string) {
+    const organizationId = principal.activeOrganizationId ?? '';
+    const exam = await this.findOne(organizationId, id);
+    await this.assertStudentCanViewExam(principal, exam);
+    if (!this.isRestrictedStudent(principal)) return exam;
+
+    const studentId = await this.getOwnStudentId(principal);
+    return {
+      ...exam,
+      attempts: exam.attempts.filter((attempt) => attempt.student.id === studentId),
+    };
   }
 
   async update(principal: AuthPrincipal, id: string, dto: UpdateExamDto) {
@@ -257,6 +352,59 @@ export class ExaminationsService {
       passCount,
       failCount: attempts.length - passCount,
       gradeDistribution,
+    };
+  }
+
+  async getResultsSummaryForPrincipal(principal: AuthPrincipal, examId: string) {
+    const organizationId = principal.activeOrganizationId ?? '';
+    const exam = await this.findOneForPrincipal(principal, examId);
+    if (!this.isRestrictedStudent(principal)) {
+      return this.getResultsSummary(organizationId, examId);
+    }
+
+    const studentId = await this.getOwnStudentId(principal);
+    const attempt = exam.attempts.find((item) => item.student.id === studentId) ?? null;
+    if (!attempt) {
+      return {
+        examId,
+        title: exam.title,
+        totalAttempts: 0,
+        averageScore: 0,
+        averagePercentage: 0,
+        highestScore: 0,
+        lowestScore: 0,
+        passCount: 0,
+        failCount: 0,
+        gradeDistribution: { A: 0, B: 0, C: 0, D: 0, F: 0 },
+        ownResult: null,
+      };
+    }
+
+    const score = attempt.score ?? 0;
+    const percentage = attempt.percentage ?? 0;
+    return {
+      examId,
+      title: exam.title,
+      totalAttempts: 1,
+      averageScore: score,
+      averagePercentage: percentage,
+      highestScore: score,
+      lowestScore: score,
+      passCount: score >= exam.passMark ? 1 : 0,
+      failCount: score >= exam.passMark ? 0 : 1,
+      gradeDistribution: {
+        A: 0,
+        B: 0,
+        C: 0,
+        D: 0,
+        F: 0,
+        [ExaminationsService.calculateLetterGrade(percentage)]: 1,
+      },
+      ownResult: {
+        score,
+        percentage,
+        status: attempt.status,
+      },
     };
   }
 }

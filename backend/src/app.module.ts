@@ -36,6 +36,7 @@ import { TimetablesModule } from './modules/timetables/timetables.module';
 import { AssignmentsModule } from './modules/assignments/assignments.module';
 import { DisciplineHealthModule } from './modules/discipline-health/discipline-health.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { StudentPortalModule } from './modules/student-portal/student-portal.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { HealthModule } from './health/health.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
@@ -111,6 +112,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
     AssignmentsModule,
     DisciplineHealthModule,
     DashboardModule,
+    StudentPortalModule,
     NotificationsModule,
     HealthModule,
     MonitoringModule,

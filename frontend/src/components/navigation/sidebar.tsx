@@ -3,18 +3,23 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  AlertTriangle,
   BookOpen,
   Briefcase,
   Building2,
   CalendarCheck,
   CalendarRange,
+  ClipboardList,
   CreditCard,
   FileBarChart,
+  FileCheck2,
   FileText,
   GraduationCap,
   HeartPulse,
+  Inbox,
   LayoutDashboard,
   Library,
+  MessageSquare,
   Settings,
   ShieldCheck,
   Bus,
@@ -62,12 +67,27 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+const STUDENT_NAV_ITEMS: NavItem[] = [
+  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/student-portal/results', label: 'My results', icon: FileCheck2 },
+  { href: '/student-portal/timetable', label: 'My timetable', icon: CalendarRange },
+  { href: '/student-portal/assignments', label: 'My assignments', icon: ClipboardList },
+  { href: '/student-portal/attendance', label: 'My attendance', icon: CalendarCheck },
+  { href: '/student-portal/messages', label: 'Teacher messages', icon: MessageSquare },
+  { href: '/student-portal/requests', label: 'Requests', icon: Inbox },
+  { href: '/student-portal/appeals', label: 'Appeals', icon: AlertTriangle },
+  { href: '/settings', label: 'Settings', icon: Settings },
+];
+
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const principal = useAuthStore((s) => s.principal);
   const hasPermission = useAuthStore((s) => s.hasPermission);
+  const isStudentPortal =
+    Boolean(principal?.memberships.some((membership) => membership.roleKey === 'student')) &&
+    !hasPermission('report:read');
 
-  const visible = NAV_ITEMS.filter(
+  const visible = (isStudentPortal ? STUDENT_NAV_ITEMS : NAV_ITEMS).filter(
     (item) => !item.permission || hasPermission(item.permission) || principal?.isPlatformAdmin,
   );
 

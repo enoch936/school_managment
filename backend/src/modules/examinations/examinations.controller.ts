@@ -24,14 +24,14 @@ export class ExaminationsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.EXAM_READ)
-  findAll(@ActiveTenant() tenant: TenantContext, @Query() query: ExamQueryDto) {
-    return this.exams.findAll(tenant.organizationId, query);
+  findAll(@CurrentUser() principal: AuthPrincipal, @Query() query: ExamQueryDto) {
+    return this.exams.findAll(principal, query);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.EXAM_READ)
-  findOne(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.exams.findOne(tenant.organizationId, id);
+  findOne(@CurrentUser() principal: AuthPrincipal, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.exams.findOneForPrincipal(principal, id);
   }
 
   @Patch(':id')
@@ -65,7 +65,10 @@ export class ExaminationsController {
 
   @Get(':id/results')
   @RequirePermissions(PERMISSIONS.GRADE_READ)
-  getResults(@ActiveTenant() tenant: TenantContext, @Param('id', new ParseUUIDPipe()) id: string) {
-    return this.exams.getResultsSummary(tenant.organizationId, id);
+  getResults(
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.exams.getResultsSummaryForPrincipal(principal, id);
   }
 }

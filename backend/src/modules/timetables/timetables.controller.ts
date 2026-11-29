@@ -1,8 +1,10 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ActiveTenant, TenantContext } from '../../common/decorators/active-tenant.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { PERMISSIONS } from '../../common/constants/permissions';
+import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 import { Audit } from '../audit/audit.decorator';
 import { TimetablesService } from './timetables.service';
 import { CreateTimetableEntryDto, TimetableQueryDto } from './dto/timetable.dto';
@@ -22,8 +24,8 @@ export class TimetablesController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.TIMETABLE_READ)
-  findAll(@ActiveTenant() tenant: TenantContext, @Query() query: TimetableQueryDto) {
-    return this.timetablesService.findAll(tenant.organizationId, query);
+  findAll(@CurrentUser() principal: AuthPrincipal, @Query() query: TimetableQueryDto) {
+    return this.timetablesService.findAll(principal, query);
   }
 
   @Delete(':id')

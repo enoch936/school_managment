@@ -133,33 +133,194 @@ export interface StudentDashboardItem {
   publishedAt?: string | null;
 }
 
+export interface StudentProfileView {
+  studentNumber: string;
+  name: string;
+  status: string;
+  school: string;
+  academicYear: string | null;
+  semester: string | null;
+  gradeLevel: string | null;
+  className: string | null;
+  section: string | null;
+}
+
+export interface StudentMarkView {
+  id: string;
+  resultType: 'EXAM' | 'ASSIGNMENT';
+  title: string;
+  subject: string;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  gradedAt: string | null;
+  termId: string | null;
+  termName: string | null;
+  termSequence: number | null;
+}
+
+export interface StudentSubjectPerformance {
+  subjectId: string;
+  subject: string;
+  gradedCount: number;
+  averagePercentage: number;
+  latestPercentage: number;
+}
+
+export interface StudentTermProgress {
+  currentTerm: string | null;
+  previousTerm: string | null;
+  currentAverage: number | null;
+  previousAverage: number | null;
+  delta: number | null;
+  direction: 'up' | 'down' | 'flat' | 'insufficient-data';
+}
+
+export interface StudentAssignmentView {
+  id: string;
+  title: string;
+  subject: string;
+  dueAt: string;
+  maxScore: number;
+  allowLate: boolean;
+  submissionStatus: string | null;
+  submittedAt: string | null;
+  score: number | null;
+  feedback: string | null;
+  canSubmit: boolean;
+}
+
+export interface StudentTimetableView {
+  id: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  subject: string;
+  teacher: string | null;
+  room: string | null;
+}
+
+export interface StudentAbsenceView {
+  id: string;
+  date: string;
+  status: string;
+  period: number;
+  note: string | null;
+}
+
+export interface StudentAttendanceView {
+  total: number;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  rate: number;
+  byStatus: Record<string, number>;
+  absences: StudentAbsenceView[];
+}
+
+export interface StudentTeacherContact {
+  id: string;
+  userId: string;
+  name: string;
+  subjects: string[];
+}
+
+export interface StudentMessageView {
+  id: string;
+  subject: string | null;
+  body: string;
+  teacher: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface StudentRequestView {
+  id: string;
+  referenceNumber: string;
+  category: string;
+  priority: string;
+  subject: string;
+  description: string;
+  status: string;
+  reviewNote: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface StudentAppealView {
+  id: string;
+  referenceNumber: string;
+  resultType: string;
+  resultId: string | null;
+  resultTitle: string;
+  originalResult: string | null;
+  requestedOutcome: string;
+  reason: string;
+  status: string;
+  reviewNote: string | null;
+  decisionNote: string | null;
+  revisedResult: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
 export interface StudentDashboardOverview {
-  profile: {
-    studentNumber: string;
-    name: string;
-    status: string;
-    school: string;
-    academicYear: string | null;
-    className: string | null;
-    section: string | null;
-  };
-  attendance: {
-    total: number;
-    present: number;
-    absent: number;
-    late: number;
-    rate: number;
-  };
+  profile: StudentProfileView;
+  attendance: StudentAttendanceView;
   performance: {
     gradedCount: number;
     averagePercentage: number;
+    gpa: number;
+    gpaScale: number;
+    subjects: StudentSubjectPerformance[];
   };
-  assignments: { upcoming: StudentDashboardItem[] };
+  assignments: { upcoming: StudentDashboardItem[]; outstanding: StudentDashboardItem[] };
   exams: { upcoming: StudentDashboardItem[] };
+  schedule: StudentTimetableView[];
+  results: StudentMarkView[];
   announcements: StudentDashboardItem[];
   events: StudentDashboardItem[];
-  inbox: { unreadMessages: number; unreadNotifications: number };
+  inbox: { unreadMessages: number; unreadTeacherMessages: number; unreadNotifications: number };
+  requests: { pending: number; items: StudentRequestView[] };
+  appeals: { pending: number; items: StudentAppealView[] };
+  warnings: string[];
+  progress: StudentTermProgress;
   finance: { currency: string; outstandingMinor: number };
+}
+
+export interface StudentResultsResponse {
+  items: StudentMarkView[];
+  subjects: StudentSubjectPerformance[];
+  progress: StudentTermProgress;
+  gpa: number;
+  gpaScale: number;
+}
+
+export interface StudentTimetableResponse {
+  today: number;
+  entries: StudentTimetableView[];
+}
+
+export interface StudentMessagesResponse {
+  unreadCount: number;
+  items: StudentMessageView[];
+}
+
+export interface StudentRequestsResponse {
+  pending: number;
+  items: StudentRequestView[];
+}
+
+export interface StudentAppealsResponse {
+  pending: number;
+  items: StudentAppealView[];
+  appealableResults: Array<{
+    resultId: string;
+    resultType: 'EXAM' | 'ASSIGNMENT';
+    title: string;
+    originalResult: string;
+  }>;
 }
 
 // --- New Domain Modules ---

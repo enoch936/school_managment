@@ -1,4 +1,4 @@
-import { Injectable, HttpStatus } from '@nestjs/common';
+import { ForbiddenException, Injectable, HttpStatus } from '@nestjs/common';
 import { Prisma, SubmissionStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { DomainException, NotFoundException } from '../../common/exceptions/domain.exception';
@@ -41,6 +41,49 @@ export class AssignmentsService {
     return schools.map((s) => s.id);
   }
 
+  private isRestrictedStudent(principal: AuthPrincipal): boolean {
+    const roles = new Set(principal.memberships.map((m) => m.roleKey));
+    const isAdmin =
+      principal.isPlatformAdmin ||
+      ['school_owner', 'school_admin', 'principal', 'vice_principal', 'registrar'].some((role) =>
+        roles.has(role),
+      );
+    return roles.has('student') && !isAdmin;
+  }
+
+  private async getOwnStudentId(principal: AuthPrincipal): Promise<string | null> {
+    if (!this.isRestrictedStudent(principal)) return null;
+    const student = await this.prisma.student.findFirst({
+      where: { userId: principal.userId, deletedAt: null },
+      select: { id: true },
+    });
+    return student?.id ?? null;
+  }
+
+  private async assertStudentCanViewAssignment(
+    principal: AuthPrincipal,
+    assignment: { id: string; classId: string; publishedAt: Date | null },
+  ) {
+    if (!this.isRestrictedStudent(principal)) return;
+    if (!assignment.publishedAt) {
+      throw new ForbiddenException('This assignment has not been published');
+    }
+
+    const student = await this.prisma.student.findFirst({
+      where: { userId: principal.userId, deletedAt: null },
+      select: {
+        id: true,
+        enrollments: { where: { status: 'ACTIVE' }, select: { classId: true } },
+      },
+    });
+    if (
+      !student ||
+      !student.enrollments.some((enrollment) => enrollment.classId === assignment.classId)
+    ) {
+      throw new ForbiddenException('This assignment is not assigned to your class');
+    }
+  }
+
   async create(principal: AuthPrincipal, dto: CreateAssignmentDto) {
     const organizationId = principal.activeOrganizationId ?? '';
     await this.resourceAuth.assertSchoolScope(principal, dto.schoolId);
@@ -66,16 +109,42 @@ export class AssignmentsService {
     });
   }
 
-  async findAll(organizationId: string, query: AssignmentQueryDto) {
+  async findAll(principal: AuthPrincipal, query: AssignmentQueryDto) {
+    const organizationId = principal.activeOrganizationId ?? '';
     const schoolIds = await this.getOrganizationSchoolIds(organizationId);
+
+    if (this.isRestrictedStudent(principal)) {
+      const student = await this.prisma.student.findFirst({
+        where: { userId: principal.userId, deletedAt: null },
+        select: { enrollments: { where: { status: 'ACTIVE' }, select: { classId: true } } },
+      });
+      const classIds = student?.enrollments.map((enrollment) => enrollment.classId) ?? [];
+      if (!student || !classIds.length) return paginate([], 0, query.page, query.pageSize);
+      query.classId = classIds.includes(query.classId ?? '') ? query.classId : undefined;
+      return this.findAllForClassIds(principal, query, classIds, schoolIds);
+    }
+
+    return this.findAllForClassIds(principal, query, undefined, schoolIds);
+  }
+
+  private async findAllForClassIds(
+    principal: AuthPrincipal,
+    query: AssignmentQueryDto,
+    classIds: string[] | undefined,
+    schoolIds: string[],
+  ) {
     const skip = (query.page - 1) * query.pageSize;
     const take = query.pageSize;
-
     const where: Prisma.AssignmentWhereInput = {
       deletedAt: null,
       schoolId:
         query.schoolId && schoolIds.includes(query.schoolId) ? query.schoolId : { in: schoolIds },
-      ...(query.classId ? { classId: query.classId } : {}),
+      ...(query.classId
+        ? { classId: query.classId }
+        : classIds
+          ? { classId: { in: classIds } }
+          : {}),
+      ...(this.isRestrictedStudent(principal) ? { publishedAt: { not: null } } : {}),
       ...(query.subjectId ? { subjectId: query.subjectId } : {}),
       ...(query.teacherId ? { teacherId: query.teacherId } : {}),
       ...(query.publishedOnly ? { publishedAt: { not: null } } : {}),
@@ -128,6 +197,21 @@ export class AssignmentsService {
     return assignment;
   }
 
+  async findOneForPrincipal(principal: AuthPrincipal, id: string) {
+    const organizationId = principal.activeOrganizationId ?? '';
+    const assignment = await this.findOne(organizationId, id);
+    await this.assertStudentCanViewAssignment(principal, assignment);
+    if (!this.isRestrictedStudent(principal)) return assignment;
+
+    const studentId = await this.getOwnStudentId(principal);
+    return {
+      ...assignment,
+      submissions: assignment.submissions.filter(
+        (submission) => submission.student.id === studentId,
+      ),
+    };
+  }
+
   async publish(organizationId: string, id: string) {
     const assignment = await this.findOne(organizationId, id);
     return this.prisma.assignment.update({
@@ -140,6 +224,7 @@ export class AssignmentsService {
     const organizationId = principal.activeOrganizationId ?? '';
     await this.resourceAuth.assertCanAccessStudent(principal, dto.studentId);
     const assignment = await this.findOne(organizationId, assignmentId);
+    await this.assertStudentCanViewAssignment(principal, assignment);
 
     const now = new Date();
     const isLate = now > assignment.dueAt;
@@ -190,6 +275,16 @@ export class AssignmentsService {
       },
       orderBy: { submittedAt: 'desc' },
     });
+  }
+
+  async listSubmissionsForPrincipal(principal: AuthPrincipal, assignmentId: string) {
+    const organizationId = principal.activeOrganizationId ?? '';
+    const assignment = await this.findOne(organizationId, assignmentId);
+    await this.assertStudentCanViewAssignment(principal, assignment);
+    const submissions = await this.listSubmissions(organizationId, assignmentId);
+    if (!this.isRestrictedStudent(principal)) return submissions;
+    const studentId = await this.getOwnStudentId(principal);
+    return submissions.filter((submission) => submission.student.id === studentId);
   }
 
   async gradeSubmission(
