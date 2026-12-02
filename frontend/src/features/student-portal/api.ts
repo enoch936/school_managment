@@ -8,7 +8,9 @@ import type {
   StudentDashboardOverview,
   StudentMessagesResponse,
   StudentRequestsResponse,
-  StudentResultsResponse,
+  StudentResultsOverview,
+  MarkedPaper,
+  ReleasedPaperSummary,
   StudentScheduleActivityView,
   StudentScheduleNotificationsResponse,
   StudentScheduleResponse,
@@ -47,7 +49,16 @@ export const studentPortalApi = {
   exportSchedule: (params: StudentScheduleParams, format: 'csv' | 'ics') =>
     downloadBlob('/student-portal/schedule/export', { query: { ...params, format } }),
   attendance: () => api.get<StudentAttendanceView>('/student-portal/attendance'),
-  results: () => api.get<StudentResultsResponse>('/student-portal/results'),
+  results: () => api.get<StudentResultsOverview>('/student-portal/results'),
+  resultPapers: () => api.get<{ items: ReleasedPaperSummary[] }>('/student-portal/results/papers'),
+  resultPaper: (attemptId: string) =>
+    api.get<MarkedPaper>(`/student-portal/results/papers/${attemptId}`),
+  exportReportCard: (academicYearId?: string) =>
+    downloadBlob('/student-portal/results/report-card', { query: { academicYearId } }),
+  exportTranscript: (academicYearId?: string) =>
+    downloadBlob('/student-portal/results/transcript', { query: { academicYearId } }),
+  exportMarkedPaper: (attemptId: string) =>
+    downloadBlob(`/student-portal/results/papers/${attemptId}/pdf`),
   teachers: () => api.get<StudentTeacherContact[]>('/student-portal/teachers'),
   messages: () => api.get<StudentMessagesResponse>('/student-portal/messages'),
   sendMessage: (teacherId: string, subject: string, body: string) =>

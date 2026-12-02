@@ -289,12 +289,186 @@ export interface StudentDashboardOverview {
   finance: { currency: string; outstandingMinor: number };
 }
 
-export interface StudentResultsResponse {
-  items: StudentMarkView[];
-  subjects: StudentSubjectPerformance[];
-  progress: StudentTermProgress;
+export interface StudentGradeBand {
+  grade: string;
+  minPercentage: number;
+  maxPercentage: number;
+  gpaValue?: number;
+  description?: string;
+}
+
+export interface StudentGradingScale {
+  id: string | null;
+  name: string;
+  type: string;
+  isDefault: boolean;
+  bands: StudentGradeBand[];
+}
+
+export interface StudentResultProfile {
+  studentId: string;
+  studentNumber: string;
+  name: string;
+  school: string;
+  academicYear: string | null;
+  term: string | null;
+  gradeLevel: string | null;
+  className: string | null;
+  section: string | null;
+  status: string;
+}
+
+export type AssessmentCategory = 'ASSIGNMENT' | 'QUIZ' | 'MIDTERM' | 'FINAL' | 'PRACTICAL';
+
+export interface StudentAssessmentBreakdown {
+  id: string;
+  resultType: 'EXAM' | 'ASSIGNMENT';
+  title: string;
+  category: AssessmentCategory;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  weight: number;
+  weightedContribution: number;
+  gradedAt: string | null;
+  termId: string | null;
+  termName: string | null;
+  releaseStatus: 'RELEASED' | 'NOT_RELEASED' | 'NOT_APPLICABLE';
+  downloadAvailable: boolean;
+}
+
+export interface StudentCategoryBreakdown {
+  category: AssessmentCategory;
+  weight: number;
+  percentage: number;
+  contribution: number;
+  count: number;
+}
+
+export interface StudentSubjectResult {
+  subjectId: string;
+  subject: string;
+  subjectCode: string;
+  creditHours: number;
+  percentage: number;
+  letterGrade: string;
+  gradeDescription: string;
   gpa: number;
+  totalWeight: number;
+  gradedCount: number;
+  assessments: StudentAssessmentBreakdown[];
+  categories: StudentCategoryBreakdown[];
+}
+
+export interface StudentTermResult {
+  termId: string;
+  termName: string;
+  sequence: number;
+  isCurrent: boolean;
+  startDate: string;
+  endDate: string;
+  percentage: number;
+  gpa: number;
+  letterGrade: string;
+  gradeDescription: string;
+  credits: number;
+  subjects: StudentSubjectResult[];
+}
+
+export interface StudentYearResult {
+  academicYearId: string;
+  academicYearName: string;
+  isCurrent: boolean;
+  gradeLevel: string | null;
+  className: string | null;
+  section: string | null;
+  percentage: number;
+  gpa: number;
+  letterGrade: string;
+  gradeDescription: string;
+  credits: number;
+  subjects: StudentSubjectResult[];
+  terms: StudentTermResult[];
+  gradedCount: number;
+}
+
+export interface StudentResultsProgress {
+  currentTerm: string | null;
+  previousTerm: string | null;
+  currentAverage: number | null;
+  previousAverage: number | null;
+  delta: number | null;
+  direction: 'up' | 'down' | 'flat' | 'insufficient-data';
+  points: Array<{ termId: string; term: string; sequence: number; average: number | null }>;
+}
+
+export interface ReleasedPaperSummary {
+  attemptId: string;
+  examId: string;
+  title: string;
+  subject: string;
+  className: string;
+  termName: string | null;
+  score: number;
+  totalMarks: number;
+  percentage: number;
+  releasedAt: string;
+  downloadAvailable: boolean;
+  showCorrectAnswers: boolean;
+  showExplanations: boolean;
+}
+
+export interface MarkedPaperQuestion {
+  id: string;
+  sequence: number;
+  pageNumber: number;
+  type: string;
+  prompt: string;
+  points: number;
+  awardedPoints: number | null;
+  response: unknown;
+  isCorrect: boolean | null;
+  feedback: string | null;
+  teacherAnnotation: string | null;
+  rubric: unknown;
+  correctAnswer?: unknown;
+  explanation?: string | null;
+}
+
+export interface MarkedPaper extends ReleasedPaperSummary {
+  studentName: string;
+  studentNumber: string;
+  feedback: string | null;
+  markingRubric: unknown;
+  pages: Array<{ pageNumber: number; questions: MarkedPaperQuestion[] }>;
+}
+
+export interface StudentResultsOverview {
+  profile: StudentResultProfile;
+  academicYearId: string | null;
+  academicYearName: string | null;
+  termId: string | null;
+  termName: string | null;
+  percentage: number;
+  yearPercentage: number;
+  gpa: number;
+  cgpa: number;
   gpaScale: number;
+  credits: number;
+  letterGrade: string;
+  gradeDescription: string;
+  gradingScale: StudentGradingScale;
+  subjects: StudentSubjectResult[];
+  terms: StudentTermResult[];
+  years: StudentYearResult[];
+  assessments: StudentAssessmentBreakdown[];
+  progress: StudentResultsProgress;
+  papers: ReleasedPaperSummary[];
+  transcriptAuthorization: {
+    authorized: boolean;
+    referenceNumber: string | null;
+    expiresAt: string | null;
+  };
 }
 
 export interface StudentTimetableResponse {

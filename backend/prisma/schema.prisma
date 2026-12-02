@@ -416,6 +416,8 @@ model School {
   studentCalendarItems StudentCalendarItem[]
   studentServiceRequests StudentServiceRequest[]
   studentAppeals    StudentAppeal[]
+  assessmentWeights AssessmentWeight[]
+  transcriptAuthorizations TranscriptAuthorization[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -739,6 +741,8 @@ model AcademicYear {
   enrollments Enrollment[]
   feeStructures FeeStructure[]
   invoices   Invoice[]
+  assessmentWeights AssessmentWeight[]
+  transcriptAuthorizations TranscriptAuthorization[]
 
   @@unique([schoolId, name])
   @@index([schoolId, isCurrent])
@@ -755,6 +759,7 @@ model Term {
   createdAt      DateTime @default(now()) @db.Timestamptz(6)
 
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  assessmentWeights AssessmentWeight[]
 
   @@unique([academicYearId, name])
   @@index([academicYearId])
@@ -813,6 +818,7 @@ model Class {
   assignments  Assignment[]
   exams        Exam[]
   feeAssignments FeeAssignment[]
+  assessmentWeights AssessmentWeight[]
 
   @@unique([academicYearId, name])
   @@index([schoolId])
@@ -857,6 +863,7 @@ model Subject {
   timetableEntries   TimetableEntry[]
   assignments Assignment[]
   exams       Exam[]
+  assessmentWeights AssessmentWeight[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -947,6 +954,7 @@ model Student {
   serviceRequests StudentServiceRequest[]
   appeals       StudentAppeal[]
   calendarItems StudentCalendarItem[]
+  transcriptAuthorizations TranscriptAuthorization[]
 
   @@unique([schoolId, studentNumber])
   @@index([schoolId, status])
@@ -1304,6 +1312,10 @@ model Exam {
   endsAt      DateTime?  @db.Timestamptz(6)
   durationMinutes Int?
   randomizeQuestions Boolean @default(false)
+  showCorrectAnswers Boolean @default(false)
+  showExplanations Boolean @default(false)
+  markedPaperDownloadEnabled Boolean @default(false)
+  markingRubric Json?
   createdAt   DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime   @updatedAt @db.Timestamptz(6)
   deletedAt   DateTime?  @db.Timestamptz(6)
@@ -1341,6 +1353,8 @@ model Question {
   negativePoints Int         @default(0)
   correctAnswer Json?
   explanation   String?
+  pageNumber    Int          @default(1)
+  rubric        Json?
   sequence      Int          @default(0)
   createdAt     DateTime     @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @db.Timestamptz(6)
@@ -1378,6 +1392,9 @@ model ExamAttempt {
   percentage  Int?
   gradedById  String?
   gradedAt    DateTime?     @db.Timestamptz(6)
+  feedback    String?
+  markedPaperReleasedAt   DateTime?     @db.Timestamptz(6)
+  markedPaperReleasedById String?
   createdAt   DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
 
@@ -1397,6 +1414,7 @@ model Answer {
   isCorrect   Boolean?
   awardedPoints Int?
   feedback    String?
+  teacherAnnotation String?
   answeredAt  DateTime @default(now()) @db.Timestamptz(6)
 
   attempt  ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
@@ -1404,6 +1422,53 @@ model Answer {
 
   @@unique([attemptId, questionId])
   @@index([attemptId])
+}
+
+model AssessmentWeight {
+  id             String   @id @default(uuid())
+  schoolId       String
+  classId        String?
+  subjectId      String
+  academicYearId String
+  termId         String?
+  assessmentType String
+  weight         Float
+  scopeKey       String   @unique
+  createdById    String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class        Class?       @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject      Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  term         Term?        @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, academicYearId, termId])
+  @@index([subjectId])
+  @@index([classId])
+}
+
+model TranscriptAuthorization {
+  id              String    @id @default(uuid())
+  schoolId        String
+  studentId       String
+  academicYearId  String?
+  referenceNumber String    @unique
+  status          String    @default("ACTIVE")
+  authorizedById  String?
+  authorizedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt       DateTime? @db.Timestamptz(6)
+  note            String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student      Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id], onDelete: SetNull)
+
+  @@index([studentId, status])
+  @@index([schoolId, status])
 }
 
 // ---------------------------------------------------------------------------

@@ -93,18 +93,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (email: string, password: string, mfaCode?: string) => {
     const result = await authApi.login(email, password, mfaCode);
     setAccessToken(result.accessToken);
+    const me = await authApi.me();
     const state = useAuthStore.getState();
     state.setUser(result.user);
-    const me = await authApi.me();
     state.setPrincipal(me.principal);
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
     const result = await authApi.register(input);
     if (result.accessToken) setAccessToken(result.accessToken);
+    const me = await authApi.me();
     const state = useAuthStore.getState();
     state.setUser(result.user);
-    const me = await authApi.me();
     state.setPrincipal(me.principal);
   }, []);
 

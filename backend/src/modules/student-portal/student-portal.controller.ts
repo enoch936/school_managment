@@ -56,12 +56,6 @@ export class StudentPortalController {
     return this.studentPortal.listAttendance(principal);
   }
 
-  @Get('results')
-  @RequirePermissions(PERMISSIONS.GRADE_READ)
-  results(@CurrentUser() principal: AuthPrincipal) {
-    return this.studentPortal.listResults(principal);
-  }
-
   @Get('teachers')
   @RequirePermissions(PERMISSIONS.MESSAGE_SEND)
   teachers(@CurrentUser() principal: AuthPrincipal) {
