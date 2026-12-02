@@ -45,6 +45,7 @@ export const PERMISSIONS = {
   PROFILE_UPDATE_REQUEST: 'profile:update-request',
   DIGITAL_ID_READ: 'digital-id:read',
   PERSONAL_CALENDAR_READ: 'personal-calendar:read',
+  PERSONAL_CALENDAR_MANAGE: 'personal-calendar:manage',
 
   // Operations
   ATTENDANCE_READ: 'attendance:read',

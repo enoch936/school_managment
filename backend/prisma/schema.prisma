@@ -79,6 +79,28 @@ enum EnrollmentStatus {
   REPEATED
 }
 
+enum TimetableScheduleKind {
+  REGULAR
+  EXAM_WEEK
+  ROTATING
+  ALTERNATIVE
+}
+
+enum TimetableChangeType {
+  ROOM_CHANGE
+  CANCELLATION
+  SUBSTITUTE_TEACHER
+  TIME_CHANGE
+  SCHEDULE_PUBLISHED
+}
+
+enum StudentCalendarSource {
+  SCHOOL_EVENT
+  TIMETABLE
+  EXAM
+  ASSIGNMENT
+}
+
 enum AttendanceStatus {
   PRESENT
   ABSENT
@@ -356,6 +378,8 @@ model School {
   timezone       String   @default("Africa/Addis_Ababa")
   locale         String   @default("en")
   currency       String   @default("ETB")
+  defaultDayStartTime String @default("08:00")
+  defaultDayEndTime   String @default("17:00")
   isActive       Boolean  @default(true)
   settings       Json     @default("{}")
   createdAt      DateTime @default(now()) @db.Timestamptz(6)
@@ -388,6 +412,8 @@ model School {
   assets            SchoolAsset[]
   purchaseRequests  PurchaseRequest[]
   payrollRuns       PayrollRun[]
+  timetableChanges  TimetableChange[]
+  studentCalendarItems StudentCalendarItem[]
   studentServiceRequests StudentServiceRequest[]
   studentAppeals    StudentAppeal[]
 
@@ -528,6 +554,7 @@ model User {
   mfaFactors      MfaFactor[]
   auditEvents     AuditEvent[]
   notifications   Notification[]
+  calendarItems   StudentCalendarItem[]
   sentMessages    Message[]        @relation("SentMessages")
   receivedMessages Message[]       @relation("ReceivedMessages")
   teacher         Teacher?
@@ -849,6 +876,7 @@ model Room {
   campus    Campus?    @relation(fields: [campusId], references: [id], onDelete: SetNull)
   sections  Section[]
   timetableEntries TimetableEntry[]
+  roomChangeTimetableEntries TimetableEntry[] @relation("TimetableRoomChange")
 
   @@unique([schoolId, name])
   @@index([schoolId])
@@ -918,6 +946,7 @@ model Student {
   certificates Certificate[]
   serviceRequests StudentServiceRequest[]
   appeals       StudentAppeal[]
+  calendarItems StudentCalendarItem[]
 
   @@unique([schoolId, studentNumber])
   @@index([schoolId, status])
@@ -992,6 +1021,7 @@ model Teacher {
   department  Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   assignments TeacherAssignment[]
   timetableEntries TimetableEntry[]
+  substituteTimetableEntries TimetableEntry[] @relation("TimetableSubstituteTeacher")
 
   @@unique([schoolId, employeeCode])
   @@index([schoolId, status])
@@ -1084,6 +1114,21 @@ model TimetableEntry {
   endTime   String
   academicYearId String
   termId    String?
+  periodNumber Int?
+  scheduleKind TimetableScheduleKind @default(REGULAR)
+  rotationWeek Int?
+  variant String?
+  effectiveFrom DateTime? @db.Date
+  effectiveTo DateTime? @db.Date
+  isCancelled Boolean @default(false)
+  cancellationReason String?
+  cancelledAt DateTime? @db.Timestamptz(6)
+  roomChangeRoomId String?
+  roomChangeReason String?
+  roomChangeAt DateTime? @db.Timestamptz(6)
+  substituteTeacherId String?
+  substituteReason String?
+  substituteAt DateTime? @db.Timestamptz(6)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
@@ -1092,11 +1137,58 @@ model TimetableEntry {
   subject Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   teacher Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
   room    Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  roomChangeRoom Room? @relation("TimetableRoomChange", fields: [roomChangeRoomId], references: [id], onDelete: SetNull)
+  substituteTeacher Teacher? @relation("TimetableSubstituteTeacher", fields: [substituteTeacherId], references: [id], onDelete: SetNull)
+  changes TimetableChange[]
 
   @@index([schoolId, academicYearId])
   @@index([classId, dayOfWeek])
   @@index([teacherId, dayOfWeek])
   @@index([roomId, dayOfWeek])
+  @@index([schoolId, effectiveFrom, effectiveTo])
+  @@index([scheduleKind, rotationWeek, variant])
+}
+
+model TimetableChange {
+  id           String   @id @default(uuid())
+  schoolId     String
+  timetableEntryId String
+  type         TimetableChangeType
+  reason       String?
+  effectiveDate DateTime? @db.Date
+  previousData Json     @default("{}")
+  newData      Json     @default("{}")
+  createdById  String?
+  publishedAt  DateTime @default(now()) @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  timetableEntry TimetableEntry @relation(fields: [timetableEntryId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, publishedAt])
+  @@index([timetableEntryId])
+}
+
+model StudentCalendarItem {
+  id        String   @id @default(uuid())
+  schoolId  String
+  studentId String
+  userId    String
+  source    StudentCalendarSource
+  sourceId  String
+  title     String
+  startsAt  DateTime? @db.Timestamptz(6)
+  endsAt    DateTime? @db.Timestamptz(6)
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, source, sourceId])
+  @@index([userId, startsAt])
+  @@index([schoolId])
 }
 
 // ---------------------------------------------------------------------------

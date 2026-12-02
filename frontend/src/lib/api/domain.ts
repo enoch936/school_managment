@@ -302,6 +302,156 @@ export interface StudentTimetableResponse {
   entries: StudentTimetableView[];
 }
 
+export type StudentScheduleView = 'day' | 'week' | 'month' | 'exam-week';
+export type StudentCalendarSource = 'SCHOOL_EVENT' | 'TIMETABLE' | 'EXAM' | 'ASSIGNMENT';
+
+export interface StudentScheduleEntryView {
+  id: string;
+  date: string;
+  dayOfWeek: number;
+  periodNumber: number | null;
+  startTime: string;
+  endTime: string;
+  subject: string;
+  subjectCode: string | null;
+  teacher: string | null;
+  originalTeacher: string | null;
+  room: string | null;
+  originalRoom: string | null;
+  teacherId: string | null;
+  roomId: string | null;
+  scheduleKind: 'REGULAR' | 'EXAM_WEEK' | 'ROTATING' | 'ALTERNATIVE';
+  rotationWeek: number | null;
+  variant: string | null;
+  isCancelled: boolean;
+  cancellationReason: string | null;
+  hasRoomChange: boolean;
+  hasSubstituteTeacher: boolean;
+  changes: Array<{
+    id: string;
+    type: string;
+    reason: string | null;
+    publishedAt: string;
+  }>;
+}
+
+export interface StudentScheduleExamView {
+  id: string;
+  title: string;
+  subject: string;
+  date: string;
+  startsAt: string;
+  endsAt: string | null;
+  status: string;
+}
+
+export interface StudentScheduleAssignmentView {
+  id: string;
+  title: string;
+  subject: string;
+  dueAt: string;
+  submissionStatus: string | null;
+  daysUntilDue: number;
+}
+
+export interface StudentScheduleActivityView {
+  source: StudentCalendarSource;
+  sourceId: string;
+  title: string;
+  subtitle: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  saved: boolean;
+}
+
+export interface StudentCalendarItemView {
+  id: string;
+  source: StudentCalendarSource;
+  sourceId: string;
+  title: string;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface StudentScheduleNotificationView {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  readAt: string | null;
+  createdAt: string;
+  data: Record<string, unknown>;
+}
+
+export interface StudentScheduleConflictView {
+  type: 'CLASS_OVERLAP' | 'TEACHER_OVERLAP' | 'ROOM_OVERLAP' | 'EXAM_OVERLAP';
+  date: string;
+  message: string;
+  entryIds: string[];
+}
+
+export interface StudentFreePeriodView {
+  date: string;
+  startTime: string;
+  endTime: string;
+  minutes: number;
+}
+
+export interface StudentScheduleAnalytics {
+  conflicts: StudentScheduleConflictView[];
+  freePeriods: StudentFreePeriodView[];
+  today: {
+    date: string;
+    completed: StudentScheduleEntryView[];
+    ongoing: StudentScheduleEntryView[];
+    remaining: StudentScheduleEntryView[];
+  };
+  countdown: {
+    now: string;
+    nextClass: (StudentScheduleEntryView & { minutesUntil: number; isOngoing: boolean }) | null;
+  };
+}
+
+export interface StudentScheduleResponse {
+  context: {
+    studentId: string;
+    schoolId: string;
+    schoolName: string;
+    schoolTimezone: string;
+    studentName: string;
+    className: string | null;
+    sectionName: string | null;
+    academicYearId: string | null;
+    academicYearName: string | null;
+    termId: string | null;
+    termName: string | null;
+    today: string;
+    classId: string | null;
+    sectionId: string | null;
+  };
+  view: StudentScheduleView;
+  range: { from: string; to: string };
+  rotation: {
+    week: number;
+    cycleLength: number;
+    variant: string;
+    variants: string[];
+  };
+  schoolDay: { start: string; end: string };
+  entries: StudentScheduleEntryView[];
+  exams: StudentScheduleExamView[];
+  assignments: StudentScheduleAssignmentView[];
+  activities: StudentScheduleActivityView[];
+  calendarItems: StudentCalendarItemView[];
+  notifications: StudentScheduleNotificationView[];
+  analytics: StudentScheduleAnalytics;
+}
+
+export interface StudentScheduleNotificationsResponse {
+  unreadCount: number;
+  items: StudentScheduleNotificationView[];
+}
+
 export interface StudentMessagesResponse {
   unreadCount: number;
   items: StudentMessageView[];

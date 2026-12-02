@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TimetablesService } from './timetables.service';
 import { PrismaService } from '../../database/prisma.service';
 import { DomainException } from '../../common/exceptions/domain.exception';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('TimetablesService', () => {
   let service: TimetablesService;
@@ -27,7 +28,11 @@ describe('TimetablesService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TimetablesService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        TimetablesService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: { create: jest.fn() } },
+      ],
     }).compile();
 
     service = module.get<TimetablesService>(TimetablesService);

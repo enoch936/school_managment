@@ -1,15 +1,29 @@
 import { api } from '@/lib/api/client';
+import { downloadBlob } from '@/lib/api/download';
 import type {
   StudentAppealsResponse,
   StudentAssignmentView,
   StudentAttendanceView,
+  StudentCalendarSource,
   StudentDashboardOverview,
   StudentMessagesResponse,
   StudentRequestsResponse,
   StudentResultsResponse,
+  StudentScheduleActivityView,
+  StudentScheduleNotificationsResponse,
+  StudentScheduleResponse,
+  StudentScheduleView,
   StudentTeacherContact,
   StudentTimetableResponse,
 } from '@/lib/api/domain';
+
+export interface StudentScheduleParams {
+  [key: string]: unknown;
+  view?: StudentScheduleView;
+  date?: string;
+  rotationWeek?: number;
+  variant?: string;
+}
 
 export const studentPortalApi = {
   overview: () => api.get<StudentDashboardOverview>('/student-portal/overview'),
@@ -17,6 +31,21 @@ export const studentPortalApi = {
   submitAssignment: (assignmentId: string, content: string) =>
     api.post(`/student-portal/assignments/${assignmentId}/submit`, { content }),
   timetable: () => api.get<StudentTimetableResponse>('/student-portal/timetable'),
+  schedule: (params: StudentScheduleParams = {}) =>
+    api.get<StudentScheduleResponse>('/student-portal/schedule', { query: params }),
+  scheduleActivities: (params: StudentScheduleParams = {}) =>
+    api.get<StudentScheduleActivityView[]>('/student-portal/schedule/activities', {
+      query: params,
+    }),
+  scheduleNotifications: () =>
+    api.get<StudentScheduleNotificationsResponse>('/student-portal/schedule/notifications'),
+  markScheduleNotificationRead: (id: string) =>
+    api.post(`/student-portal/schedule/notifications/${id}/read`),
+  addCalendarItem: (payload: { source: StudentCalendarSource; sourceId: string }) =>
+    api.post('/student-portal/schedule/calendar', payload),
+  removeCalendarItem: (id: string) => api.delete(`/student-portal/schedule/calendar/${id}`),
+  exportSchedule: (params: StudentScheduleParams, format: 'csv' | 'ics') =>
+    downloadBlob('/student-portal/schedule/export', { query: { ...params, format } }),
   attendance: () => api.get<StudentAttendanceView>('/student-portal/attendance'),
   results: () => api.get<StudentResultsResponse>('/student-portal/results'),
   teachers: () => api.get<StudentTeacherContact[]>('/student-portal/teachers'),

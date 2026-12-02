@@ -12,6 +12,8 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 import { ResourceAuthorizationService } from '../authorization/resource-authorization.service';
+import type { StudentContext } from './student-context.service';
+import { StudentContextService } from './student-context.service';
 import {
   CreateAppealDto,
   CreateServiceRequestDto,
@@ -191,37 +193,6 @@ export interface StudentPortalOverview {
   finance: { currency: string; outstandingMinor: number };
 }
 
-interface StudentContext {
-  studentId: string;
-  schoolId: string;
-  organizationId: string;
-  schoolName: string;
-  schoolCurrency: string;
-  schoolTimezone: string;
-  studentNumber: string;
-  studentName: string;
-  studentStatus: string;
-  classId: string | null;
-  sectionId: string | null;
-  className: string | null;
-  sectionName: string | null;
-  gradeLevel: string | null;
-  academicYearId: string | null;
-  academicYearName: string | null;
-  academicYearStart: Date | null;
-  academicYearEnd: Date | null;
-  termId: string | null;
-  termName: string | null;
-  terms: Array<{
-    id: string;
-    name: string;
-    sequence: number;
-    startDate: Date;
-    endDate: Date;
-    isCurrent: boolean;
-  }>;
-}
-
 const PENDING_REQUEST_STATUSES: ServiceRequestStatus[] = [
   ServiceRequestStatus.OPEN,
   ServiceRequestStatus.IN_PROGRESS,
@@ -256,6 +227,7 @@ export class StudentPortalService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly resourceAuth: ResourceAuthorizationService,
+    private readonly studentContext: StudentContextService,
   ) {}
 
   private round(value: number): number {
@@ -264,89 +236,6 @@ export class StudentPortalService {
 
   private reference(prefix: string): string {
     return `${prefix}-${new Date().getFullYear()}-${randomBytes(5).toString('hex').toUpperCase()}`;
-  }
-
-  private async context(principal: AuthPrincipal): Promise<StudentContext> {
-    const student = await this.prisma.student.findFirst({
-      where: {
-        userId: principal.userId,
-        deletedAt: null,
-        school: {
-          organizationId: principal.activeOrganizationId ?? undefined,
-          deletedAt: null,
-        },
-        ...(principal.activeSchoolId ? { schoolId: principal.activeSchoolId } : {}),
-      },
-      include: {
-        school: {
-          select: { id: true, name: true, currency: true, timezone: true, organizationId: true },
-        },
-        enrollments: {
-          where: { status: 'ACTIVE' },
-          include: {
-            academicYear: {
-              include: { terms: { orderBy: { sequence: 'asc' } } },
-            },
-            class: { include: { gradeLevel: { select: { name: true } } } },
-            section: { select: { name: true } },
-          },
-        },
-      },
-    });
-
-    if (!student) {
-      throw new ForbiddenException('Student profile not linked to the active school');
-    }
-
-    await this.resourceAuth.assertCanAccessStudent(principal, student.id);
-
-    const enrollments = [...student.enrollments].sort(
-      (a, b) => b.academicYear.startDate.getTime() - a.academicYear.startDate.getTime(),
-    );
-    const enrollment =
-      enrollments.find((item) => item.academicYearId === principal.activeAcademicYearId) ??
-      enrollments.find((item) => item.academicYear.isCurrent) ??
-      enrollments[0] ??
-      null;
-    const terms = enrollment?.academicYear.terms ?? [];
-    const now = new Date();
-    const term =
-      terms.find((item) => item.isCurrent) ??
-      terms.find((item) => now >= item.startDate && now <= item.endDate) ??
-      terms.find((item) => item.startDate <= now) ??
-      terms[terms.length - 1] ??
-      null;
-
-    return {
-      studentId: student.id,
-      schoolId: student.schoolId,
-      organizationId: student.school.organizationId,
-      schoolName: student.school.name,
-      schoolCurrency: student.school.currency,
-      schoolTimezone: student.school.timezone,
-      studentNumber: student.studentNumber,
-      studentName: `${student.firstName} ${student.lastName}`.trim(),
-      studentStatus: student.status,
-      classId: enrollment?.classId ?? null,
-      sectionId: enrollment?.sectionId ?? null,
-      className: enrollment?.class.name ?? null,
-      sectionName: enrollment?.section?.name ?? null,
-      gradeLevel: enrollment?.class.gradeLevel?.name ?? null,
-      academicYearId: enrollment?.academicYearId ?? null,
-      academicYearName: enrollment?.academicYear.name ?? null,
-      academicYearStart: enrollment?.academicYear.startDate ?? null,
-      academicYearEnd: enrollment?.academicYear.endDate ?? null,
-      termId: term?.id ?? null,
-      termName: term?.name ?? null,
-      terms: terms.map((item) => ({
-        id: item.id,
-        name: item.name,
-        sequence: item.sequence,
-        startDate: item.startDate,
-        endDate: item.endDate,
-        isCurrent: item.isCurrent,
-      })),
-    };
   }
 
   private async attendance(context: StudentContext): Promise<StudentAttendanceView> {
@@ -817,7 +706,7 @@ export class StudentPortalService {
   }
 
   async overview(principal: AuthPrincipal): Promise<StudentPortalOverview> {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const [
       attendanceData,
       marks,
@@ -1040,7 +929,7 @@ export class StudentPortalService {
   }
 
   async listAssignments(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     return this.assignments(context);
   }
 
@@ -1049,7 +938,7 @@ export class StudentPortalService {
     assignmentId: string,
     dto: SubmitOwnAssignmentDto,
   ) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     if (!context.classId) throw new ForbiddenException('No active class enrollment found');
 
     const assignment = await this.prisma.assignment.findFirst({
@@ -1118,7 +1007,7 @@ export class StudentPortalService {
   }
 
   async listTimetable(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const week = await this.timetable(context);
     return {
       today: this.currentDayOfWeek(context),
@@ -1127,12 +1016,12 @@ export class StudentPortalService {
   }
 
   async listAttendance(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     return this.attendance(context);
   }
 
   async listResults(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const marks = await this.marks(context);
     return {
       items: marks,
@@ -1146,17 +1035,17 @@ export class StudentPortalService {
   }
 
   async listTeachers(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     return this.teacherContacts(context);
   }
 
   async listMessages(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     return this.messages(context, principal);
   }
 
   async sendTeacherMessage(principal: AuthPrincipal, dto: SendTeacherMessageDto) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const teachers = await this.teacherContacts(context);
     const teacher = teachers.find((item) => item.id === dto.teacherId);
     if (!teacher) throw new ForbiddenException('You are not assigned to this teacher');
@@ -1173,7 +1062,7 @@ export class StudentPortalService {
   }
 
   async markMessageRead(principal: AuthPrincipal, messageId: string) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const message = await this.prisma.message.findFirst({
       where: {
         id: messageId,
@@ -1193,7 +1082,7 @@ export class StudentPortalService {
   }
 
   async listRequests(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const items = await this.prisma.studentServiceRequest.findMany({
       where: { studentId: context.studentId },
       orderBy: { createdAt: 'desc' },
@@ -1206,7 +1095,7 @@ export class StudentPortalService {
   }
 
   async createRequest(principal: AuthPrincipal, dto: CreateServiceRequestDto) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     return this.prisma.studentServiceRequest.create({
       data: {
         schoolId: context.schoolId,
@@ -1249,7 +1138,7 @@ export class StudentPortalService {
   }
 
   async listAppeals(principal: AuthPrincipal) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     const [items, resultData] = await Promise.all([
       this.prisma.studentAppeal.findMany({
         where: { studentId: context.studentId },
@@ -1272,7 +1161,7 @@ export class StudentPortalService {
   }
 
   async createAppeal(principal: AuthPrincipal, dto: CreateAppealDto) {
-    const context = await this.context(principal);
+    const context = await this.studentContext.resolve(principal);
     let resultTitle = dto.resultTitle;
     let originalResult = dto.originalResult ?? null;
 

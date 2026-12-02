@@ -7,6 +7,7 @@ import { PERMISSIONS } from '../../common/constants/permissions';
 import type { AuthPrincipal } from '../../common/interfaces/auth-principal.interface';
 import { Audit } from '../audit/audit.decorator';
 import { TimetablesService } from './timetables.service';
+import { CreateTimetableChangeDto } from './dto/timetable-change.dto';
 import { CreateTimetableEntryDto, TimetableQueryDto } from './dto/timetable.dto';
 
 @ApiTags('timetables')
@@ -20,6 +21,18 @@ export class TimetablesController {
   @Audit('timetable.create', 'TimetableEntry')
   createEntry(@ActiveTenant() tenant: TenantContext, @Body() dto: CreateTimetableEntryDto) {
     return this.timetablesService.createEntry(tenant.organizationId, dto);
+  }
+
+  @Post(':id/changes')
+  @RequirePermissions(PERMISSIONS.TIMETABLE_MANAGE)
+  @Audit('timetable.change.create', 'TimetableChange')
+  createChange(
+    @ActiveTenant() tenant: TenantContext,
+    @CurrentUser() principal: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CreateTimetableChangeDto,
+  ) {
+    return this.timetablesService.createChange(tenant.organizationId, principal.userId, id, dto);
   }
 
   @Get()
