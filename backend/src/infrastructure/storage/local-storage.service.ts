@@ -123,7 +123,9 @@ export class LocalStorageService implements StorageService {
       ownerSegment = `${options.ownerId}/`;
     }
     const uniqueKey = `${folder}/${ownerSegment}${crypto.randomUUID()}${extension}`;
-    await fs.writeFile(this.resolveKey(uniqueKey), buffer, { flag: 'wx', mode: 0o600 });
+    const filePath = this.resolveKey(uniqueKey);
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, buffer, { flag: 'wx', mode: 0o600 });
 
     return {
       key: uniqueKey,
