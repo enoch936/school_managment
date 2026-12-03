@@ -1,9 +1,4 @@
-import {
-  AppealResultType,
-  AppealStatus,
-  ServiceRequestCategory,
-  ServiceRequestStatus,
-} from '@prisma/client';
+import { ServiceRequestCategory, ServiceRequestStatus } from '@prisma/client';
 import {
   ArrayMaxSize,
   IsArray,
@@ -54,41 +49,6 @@ export class CreateServiceRequestDto {
   attachments?: string[];
 }
 
-export class CreateAppealDto {
-  @IsEnum(AppealResultType)
-  resultType!: AppealResultType;
-
-  @IsOptional()
-  @IsUUID()
-  resultId?: string;
-
-  @IsString()
-  @MinLength(2)
-  @MaxLength(180)
-  resultTitle!: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  originalResult?: string;
-
-  @IsString()
-  @MinLength(3)
-  @MaxLength(180)
-  requestedOutcome!: string;
-
-  @IsString()
-  @MinLength(10)
-  @MaxLength(5000)
-  reason!: string;
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(20)
-  @IsString({ each: true })
-  attachments?: string[];
-}
-
 export class ReviewServiceRequestDto {
   @IsEnum(ServiceRequestStatus)
   status!: ServiceRequestStatus;
@@ -97,26 +57,6 @@ export class ReviewServiceRequestDto {
   @IsString()
   @MaxLength(2000)
   reviewNote?: string;
-}
-
-export class ReviewAppealDto {
-  @IsEnum(AppealStatus)
-  status!: AppealStatus;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  reviewNote?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  decisionNote?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  revisedResult?: string;
 }
 
 export class SendTeacherMessageDto {

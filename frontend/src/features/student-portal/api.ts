@@ -1,7 +1,14 @@
 import { api } from '@/lib/api/client';
 import { downloadBlob } from '@/lib/api/download';
 import type {
+  StudentAppealAttachment,
+  StudentAppealDetail,
+  StudentAppealQueueResponse,
   StudentAppealsResponse,
+  StudentAppealCategory,
+  StudentAppealResultType,
+  StudentAppealStatus,
+  StudentAppealTargetOffice,
   StudentAssignmentView,
   StudentAttendanceView,
   StudentCalendarSource,
@@ -72,12 +79,85 @@ export const studentPortalApi = {
     priority?: string;
   }) => api.post('/student-portal/requests', payload),
   appeals: () => api.get<StudentAppealsResponse>('/student-portal/appeals'),
+  appeal: (id: string) => api.get<StudentAppealDetail>(`/student-portal/appeals/${id}`),
   createAppeal: (payload: {
-    resultType: string;
+    category: StudentAppealCategory;
+    targetOffice: StudentAppealTargetOffice;
+    resultType: StudentAppealResultType;
     resultId?: string;
+    questionId?: string;
     resultTitle: string;
     originalResult?: string;
     requestedOutcome: string;
     reason: string;
-  }) => api.post('/student-portal/appeals', payload),
+    attachments?: StudentAppealAttachmentInput[];
+    saveAsDraft?: boolean;
+  }) => api.post<StudentAppealDetail>('/student-portal/appeals', payload),
+  updateAppealDraft: (
+    id: string,
+    payload: {
+      category?: StudentAppealCategory;
+      targetOffice?: StudentAppealTargetOffice;
+      resultType?: StudentAppealResultType;
+      resultId?: string;
+      questionId?: string;
+      resultTitle?: string;
+      originalResult?: string;
+      requestedOutcome?: string;
+      reason?: string;
+      attachments?: StudentAppealAttachmentInput[];
+    },
+  ) => api.patch<StudentAppealDetail>(`/student-portal/appeals/${id}`, payload),
+  submitAppeal: (id: string) =>
+    api.post<StudentAppealDetail>(`/student-portal/appeals/${id}/submit`),
+  sendAppealMessage: (
+    id: string,
+    payload: { body: string; attachments?: StudentAppealAttachmentInput[] },
+  ) => api.post(`/student-portal/appeals/${id}/messages`, payload),
+  uploadAppealAttachment: (payload: {
+    filename: string;
+    mimeType: string;
+    contentBase64: string;
+  }) => api.post<StudentAppealAttachment>('/student-portal/appeals/attachments', payload),
+  appealReviewQueue: (params: {
+    status?: string;
+    category?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+    assignedToMe?: 'true' | 'false';
+  }) =>
+    api.get<StudentAppealQueueResponse>('/student-portal/appeal-reviews/queue', {
+      query: params,
+    }),
+  appealReview: (id: string) =>
+    api.get<StudentAppealDetail>(`/student-portal/appeal-reviews/${id}`),
+  sendAppealReviewMessage: (
+    id: string,
+    payload: { body: string; attachments?: StudentAppealAttachmentInput[]; isInternal?: boolean },
+  ) => api.post(`/student-portal/appeal-reviews/${id}/messages`, payload),
+  uploadAppealReviewAttachment: (payload: {
+    filename: string;
+    mimeType: string;
+    contentBase64: string;
+  }) => api.post<StudentAppealAttachment>('/student-portal/appeal-reviews/attachments', payload),
+  transitionAppeal: (
+    id: string,
+    payload: {
+      status: StudentAppealStatus;
+      reviewNote?: string;
+      decisionNote?: string;
+      revisedResult?: string;
+      revisedScore?: number;
+      revisionReason?: string;
+      assignedReviewerId?: string;
+    },
+  ) => api.patch<StudentAppealDetail>(`/student-portal/appeal-reviews/${id}/transition`, payload),
 };
+
+export interface StudentAppealAttachmentInput {
+  key: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+}

@@ -7,9 +7,7 @@ import type { AuthPrincipal } from '../../common/interfaces/auth-principal.inter
 import { Audit } from '../audit/audit.decorator';
 import { StudentPortalService } from './student-portal.service';
 import {
-  CreateAppealDto,
   CreateServiceRequestDto,
-  ReviewAppealDto,
   ReviewServiceRequestDto,
   SendTeacherMessageDto,
   SubmitOwnAssignmentDto,
@@ -107,29 +105,5 @@ export class StudentPortalController {
     @Body() dto: ReviewServiceRequestDto,
   ) {
     return this.studentPortal.reviewRequest(principal, id, dto);
-  }
-
-  @Get('appeals')
-  @RequirePermissions(PERMISSIONS.APPEAL_READ)
-  appeals(@CurrentUser() principal: AuthPrincipal) {
-    return this.studentPortal.listAppeals(principal);
-  }
-
-  @Post('appeals')
-  @RequirePermissions(PERMISSIONS.APPEAL_CREATE)
-  @Audit('student.appeal.create', 'StudentAppeal')
-  createAppeal(@CurrentUser() principal: AuthPrincipal, @Body() dto: CreateAppealDto) {
-    return this.studentPortal.createAppeal(principal, dto);
-  }
-
-  @Patch('appeals/:id/review')
-  @RequirePermissions(PERMISSIONS.GRADE_MANAGE)
-  @Audit('student.appeal.review', 'StudentAppeal')
-  reviewAppeal(
-    @CurrentUser() principal: AuthPrincipal,
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: ReviewAppealDto,
-  ) {
-    return this.studentPortal.reviewAppeal(principal, id, dto);
   }
 }

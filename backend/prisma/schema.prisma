@@ -238,8 +238,12 @@ enum ServiceRequestCategory {
 }
 
 enum AppealStatus {
+  DRAFT
   SUBMITTED
   UNDER_REVIEW
+  UNDER_TEACHER_REVIEW
+  FORWARDED_TO_EXAMINATION_OFFICER
+  UNDER_ADMINISTRATION_REVIEW
   INFORMATION_REQUIRED
   APPROVED
   REJECTED
@@ -251,6 +255,26 @@ enum AppealResultType {
   ASSIGNMENT
   ATTENDANCE
   OTHER
+}
+
+enum AppealCategory {
+  INCORRECT_EXAM_MARKING
+  INCORRECT_ATTENDANCE_RECORD
+  MISSING_EXAMINATION_MARK
+  INCORRECT_ASSIGNMENT_MARK
+  UNFAIR_GRADING
+  EXAMINATION_IRREGULARITY
+  TIMETABLE_CONFLICT
+  ENROLLMENT_ERROR
+  DISCIPLINARY_DECISION
+  UNFAIR_TREATMENT
+  OTHER_ACADEMIC_COMPLAINT
+}
+
+enum AppealTargetOffice {
+  TEACHER
+  EXAMINATION_OFFICE
+  ADMINISTRATION
 }
 
 enum NotificationChannel {
@@ -1856,8 +1880,11 @@ model StudentAppeal {
   studentId       String
   submittedById   String
   referenceNumber String          @unique
+  category        AppealCategory  @default(OTHER_ACADEMIC_COMPLAINT)
+  targetOffice    AppealTargetOffice @default(EXAMINATION_OFFICE)
   resultType      AppealResultType
   resultId        String?
+  questionId      String?
   resultTitle     String
   originalResult  String?
   requestedOutcome String
@@ -1866,17 +1893,87 @@ model StudentAppeal {
   attachments     Json            @default("[]")
   reviewNote      String?
   reviewerId      String?
+  assignedReviewerId String?
   decisionNote    String?
   revisedResult   String?
+  submittedAt     DateTime?       @db.Timestamptz(6)
   decidedAt       DateTime?       @db.Timestamptz(6)
+  decidedById     String?
+  closedAt        DateTime?       @db.Timestamptz(6)
+  lastActivityAt  DateTime        @default(now()) @db.Timestamptz(6)
   createdAt       DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
 
   school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  messages AppealMessage[]
+  statusEvents AppealStatusEvent[]
+  gradeRevisions AppealGradeRevision[]
 
   @@index([studentId, status])
   @@index([schoolId, status])
+  @@index([assignedReviewerId, status])
+  @@index([targetOffice, status])
+}
+
+model AppealMessage {
+  id          String   @id @default(uuid())
+  appealId    String
+  authorId    String
+  authorName  String
+  authorRole  String
+  body        String
+  attachments Json     @default("[]")
+  isInternal  Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  appeal StudentAppeal @relation(fields: [appealId], references: [id], onDelete: Cascade)
+
+  @@index([appealId, createdAt])
+}
+
+model AppealStatusEvent {
+  id         String        @id @default(uuid())
+  appealId   String
+  fromStatus AppealStatus?
+  toStatus   AppealStatus
+  actorId    String?
+  actorName  String?
+  actorRole  String?
+  note       String?
+  metadata   Json          @default("{}")
+  createdAt  DateTime      @default(now()) @db.Timestamptz(6)
+
+  appeal StudentAppeal @relation(fields: [appealId], references: [id], onDelete: Cascade)
+
+  @@index([appealId, createdAt])
+}
+
+model AppealGradeRevision {
+  id             String          @id @default(uuid())
+  appealId       String
+  schoolId       String
+  studentId      String
+  resultType     AppealResultType
+  resultId       String?
+  questionId     String?
+  originalGrade  String?
+  revisedGrade   String?
+  originalValue  Json?
+  revisedValue   Json?
+  reason         String
+  reviewerId     String
+  reviewerName   String?
+  approvedById   String?
+  approvedByName String?
+  approvedAt     DateTime        @db.Timestamptz(6)
+  appliedAt      DateTime        @db.Timestamptz(6)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+
+  appeal StudentAppeal @relation(fields: [appealId], references: [id], onDelete: Cascade)
+
+  @@index([appealId])
+  @@index([schoolId, resultType, resultId])
 }
 
 // ---------------------------------------------------------------------------

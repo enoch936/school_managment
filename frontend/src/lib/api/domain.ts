@@ -265,6 +265,152 @@ export interface StudentAppealView {
   createdAt: string;
 }
 
+export type StudentAppealCategory =
+  | 'INCORRECT_EXAM_MARKING'
+  | 'INCORRECT_ATTENDANCE_RECORD'
+  | 'MISSING_EXAMINATION_MARK'
+  | 'INCORRECT_ASSIGNMENT_MARK'
+  | 'UNFAIR_GRADING'
+  | 'EXAMINATION_IRREGULARITY'
+  | 'TIMETABLE_CONFLICT'
+  | 'ENROLLMENT_ERROR'
+  | 'DISCIPLINARY_DECISION'
+  | 'UNFAIR_TREATMENT'
+  | 'OTHER_ACADEMIC_COMPLAINT';
+
+export type StudentAppealStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'UNDER_TEACHER_REVIEW'
+  | 'FORWARDED_TO_EXAMINATION_OFFICER'
+  | 'UNDER_ADMINISTRATION_REVIEW'
+  | 'INFORMATION_REQUIRED'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CLOSED';
+
+export type StudentAppealTargetOffice = 'TEACHER' | 'EXAMINATION_OFFICE' | 'ADMINISTRATION';
+
+export type StudentAppealResultType = 'EXAM' | 'ASSIGNMENT' | 'ATTENDANCE' | 'OTHER';
+
+export interface StudentAppealAttachment {
+  key: string;
+  name: string;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  url: string | null;
+}
+
+export interface StudentAppealMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  body: string;
+  isInternal: boolean;
+  createdAt: string;
+  attachments: StudentAppealAttachment[];
+}
+
+export interface StudentAppealStatusEvent {
+  id: string;
+  fromStatus: StudentAppealStatus | null;
+  fromStatusLabel: string | null;
+  toStatus: StudentAppealStatus;
+  toStatusLabel: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  note: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StudentAppealGradeRevision {
+  id: string;
+  resultType: StudentAppealResultType;
+  resultId: string | null;
+  questionId: string | null;
+  originalGrade: string | null;
+  revisedGrade: string | null;
+  originalValue: unknown;
+  revisedValue: unknown;
+  reason: string;
+  reviewerId: string;
+  reviewerName: string | null;
+  approvedById: string | null;
+  approvedByName: string | null;
+  approvedAt: string;
+  appliedAt: string;
+  createdAt: string;
+}
+
+export interface StudentAppealSummary {
+  id: string;
+  referenceNumber: string;
+  category: StudentAppealCategory;
+  categoryLabel: string;
+  targetOffice: StudentAppealTargetOffice;
+  targetOfficeLabel: string;
+  resultType: StudentAppealResultType;
+  resultId: string | null;
+  questionId: string | null;
+  resultTitle: string;
+  originalResult: string | null;
+  requestedOutcome: string;
+  reason: string;
+  status: StudentAppealStatus;
+  statusLabel: string;
+  reviewNote: string | null;
+  decisionNote: string | null;
+  revisedResult: string | null;
+  assignedReviewerId: string | null;
+  submittedAt: string | null;
+  decidedAt: string | null;
+  closedAt: string | null;
+  lastActivityAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentAppealDetail extends StudentAppealSummary {
+  reviewerId: string | null;
+  reviewerName: string | null;
+  assignedReviewerName: string | null;
+  decidedById: string | null;
+  decidedByName: string | null;
+  student: {
+    firstName: string;
+    lastName: string;
+    studentNumber: string;
+    userId: string | null;
+  };
+  attachments: StudentAppealAttachment[];
+  messages: StudentAppealMessage[];
+  statusEvents: StudentAppealStatusEvent[];
+  gradeRevisions: StudentAppealGradeRevision[];
+  canReply: boolean;
+  availableTransitions: StudentAppealStatus[];
+}
+
+export interface StudentAppealableQuestion {
+  id: string;
+  sequence: number;
+  pageNumber: number;
+  prompt: string;
+  points: number;
+  awardedPoints: number | null;
+}
+
+export interface StudentAppealableResult {
+  resultId: string;
+  resultType: StudentAppealResultType;
+  title: string;
+  originalResult: string;
+  questions: StudentAppealableQuestion[];
+}
+
 export interface StudentDashboardOverview {
   profile: StudentProfileView;
   attendance: StudentAttendanceView;
@@ -638,13 +784,25 @@ export interface StudentRequestsResponse {
 
 export interface StudentAppealsResponse {
   pending: number;
-  items: StudentAppealView[];
-  appealableResults: Array<{
-    resultId: string;
-    resultType: 'EXAM' | 'ASSIGNMENT';
-    title: string;
-    originalResult: string;
-  }>;
+  items: StudentAppealSummary[];
+  appealableResults: StudentAppealableResult[];
+  categories: StudentAppealCategory[];
+  targetOffices: StudentAppealTargetOffice[];
+  statuses: StudentAppealStatus[];
+  resultTypes: StudentAppealResultType[];
+}
+
+export interface StudentAppealQueueResponse {
+  items: Array<
+    StudentAppealSummary & {
+      student: { id: string; name: string; studentNumber: string };
+    }
+  >;
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<string, number>;
+  kind: 'ADMIN' | 'TEACHER';
 }
 
 // --- New Domain Modules ---

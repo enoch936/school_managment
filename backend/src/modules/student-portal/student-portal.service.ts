@@ -1,7 +1,6 @@
 import { ForbiddenException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { DomainException } from '../../common/exceptions/domain.exception';
 import {
-  AppealResultType,
   AppealStatus,
   AttemptStatus,
   ExamStatus,
@@ -15,9 +14,7 @@ import { ResourceAuthorizationService } from '../authorization/resource-authoriz
 import type { StudentContext } from './student-context.service';
 import { StudentContextService } from './student-context.service';
 import {
-  CreateAppealDto,
   CreateServiceRequestDto,
-  ReviewAppealDto,
   ReviewServiceRequestDto,
   SendTeacherMessageDto,
   SubmitOwnAssignmentDto,
@@ -208,13 +205,10 @@ const RESOLVED_REQUEST_STATUSES: ServiceRequestStatus[] = [
 const PENDING_APPEAL_STATUSES: AppealStatus[] = [
   AppealStatus.SUBMITTED,
   AppealStatus.UNDER_REVIEW,
+  AppealStatus.UNDER_TEACHER_REVIEW,
+  AppealStatus.FORWARDED_TO_EXAMINATION_OFFICER,
+  AppealStatus.UNDER_ADMINISTRATION_REVIEW,
   AppealStatus.INFORMATION_REQUIRED,
-];
-
-const DECIDED_APPEAL_STATUSES: AppealStatus[] = [
-  AppealStatus.APPROVED,
-  AppealStatus.REJECTED,
-  AppealStatus.CLOSED,
 ];
 
 const GRADED_SUBMISSION_STATUSES: SubmissionStatus[] = [
@@ -1137,112 +1131,4 @@ export class StudentPortalService {
     });
   }
 
-  async listAppeals(principal: AuthPrincipal) {
-    const context = await this.studentContext.resolve(principal);
-    const [items, resultData] = await Promise.all([
-      this.prisma.studentAppeal.findMany({
-        where: { studentId: context.studentId },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-      }),
-      this.listResults(principal),
-    ]);
-
-    return {
-      pending: items.filter((item) => PENDING_APPEAL_STATUSES.includes(item.status)).length,
-      items: items.map((item) => this.appealView(item)),
-      appealableResults: resultData.items.map((item) => ({
-        resultId: item.id,
-        resultType: item.resultType,
-        title: `${item.title} - ${item.subject}`,
-        originalResult: `${item.score}/${item.maxScore} (${item.percentage}%)`,
-      })),
-    };
-  }
-
-  async createAppeal(principal: AuthPrincipal, dto: CreateAppealDto) {
-    const context = await this.studentContext.resolve(principal);
-    let resultTitle = dto.resultTitle;
-    let originalResult = dto.originalResult ?? null;
-
-    if (
-      dto.resultId &&
-      (dto.resultType === AppealResultType.EXAM || dto.resultType === AppealResultType.ASSIGNMENT)
-    ) {
-      const results = await this.listResults(principal);
-      const result = results.items.find(
-        (item) => item.id === dto.resultId && item.resultType === dto.resultType,
-      );
-      if (!result) throw new NotFoundException('Published result not found for this appeal');
-      resultTitle = `${result.title} - ${result.subject}`;
-      originalResult = `${result.score}/${result.maxScore} (${result.percentage}%)`;
-    } else if (dto.resultType === AppealResultType.ATTENDANCE && dto.resultId) {
-      const record = await this.prisma.attendanceRecord.findFirst({
-        where: { id: dto.resultId, studentId: context.studentId, schoolId: context.schoolId },
-        select: { date: true, status: true },
-      });
-      if (!record) throw new NotFoundException('Attendance record not found for this appeal');
-      resultTitle = `${record.status} on ${record.date.toISOString().slice(0, 10)}`;
-      originalResult = record.status;
-    }
-
-    const existing = await this.prisma.studentAppeal.findFirst({
-      where: {
-        studentId: context.studentId,
-        resultId: dto.resultId ?? null,
-        status: { in: PENDING_APPEAL_STATUSES },
-      },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new DomainException(
-        'APPEAL_ALREADY_PENDING',
-        'An appeal is already pending for this result',
-        HttpStatus.CONFLICT,
-      );
-    }
-
-    return this.prisma.studentAppeal.create({
-      data: {
-        schoolId: context.schoolId,
-        studentId: context.studentId,
-        submittedById: principal.userId,
-        referenceNumber: this.reference('AP'),
-        resultType: dto.resultType,
-        resultId: dto.resultId ?? null,
-        resultTitle,
-        originalResult,
-        requestedOutcome: dto.requestedOutcome,
-        reason: dto.reason,
-        attachments: dto.attachments ?? [],
-      },
-    });
-  }
-
-  async reviewAppeal(principal: AuthPrincipal, id: string, dto: ReviewAppealDto) {
-    const appeal = await this.prisma.studentAppeal.findFirst({
-      where: {
-        id,
-        ...(principal.isPlatformAdmin
-          ? {}
-          : { school: { organizationId: principal.activeOrganizationId ?? '' } }),
-      },
-      select: { id: true, schoolId: true },
-    });
-    if (!appeal) throw new NotFoundException('Student appeal not found');
-    await this.resourceAuth.assertSchoolScope(principal, appeal.schoolId);
-
-    const decided = DECIDED_APPEAL_STATUSES.includes(dto.status);
-    return this.prisma.studentAppeal.update({
-      where: { id: appeal.id },
-      data: {
-        status: dto.status,
-        reviewNote: dto.reviewNote,
-        decisionNote: dto.decisionNote,
-        revisedResult: dto.revisedResult,
-        reviewerId: principal.userId,
-        decidedAt: decided ? new Date() : null,
-      },
-    });
-  }
 }

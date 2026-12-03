@@ -21,6 +21,7 @@ import {
   LayoutDashboard,
   Library,
   MessageSquare,
+  Scale,
   Settings,
   ShieldCheck,
   Bus,
@@ -64,6 +65,7 @@ const NAV_ITEMS: NavItem[] = [
     permission: 'discipline:read',
   },
   { href: '/reports', label: 'Reports', icon: FileBarChart, permission: 'report:read' },
+  { href: '/appeal-reviews', label: 'Appeal reviews', icon: Scale, permission: 'grade:manage' },
   { href: '/audit', label: 'Audit log', icon: ShieldCheck, permission: 'audit:read' },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
