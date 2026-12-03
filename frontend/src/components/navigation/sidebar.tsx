@@ -23,6 +23,7 @@ import {
   MessageSquare,
   Scale,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Bus,
   Users,
@@ -36,6 +37,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   permission?: string;
+  roleKeys?: string[];
   planned?: boolean;
 }
 
@@ -66,6 +68,19 @@ const NAV_ITEMS: NavItem[] = [
   },
   { href: '/reports', label: 'Reports', icon: FileBarChart, permission: 'report:read' },
   { href: '/appeal-reviews', label: 'Appeal reviews', icon: Scale, permission: 'grade:manage' },
+  {
+    href: '/teacher-portal/messages',
+    label: 'Teacher messages',
+    icon: MessageSquare,
+    permission: 'message:read',
+    roleKeys: ['teacher', 'assistant_teacher'],
+  },
+  {
+    href: '/safeguarding/communication',
+    label: 'Safeguarding reports',
+    icon: ShieldAlert,
+    permission: 'safeguarding:review',
+  },
   { href: '/audit', label: 'Audit log', icon: ShieldCheck, permission: 'audit:read' },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
@@ -92,7 +107,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     !hasPermission('report:read');
 
   const visible = (isStudentPortal ? STUDENT_NAV_ITEMS : NAV_ITEMS).filter(
-    (item) => !item.permission || hasPermission(item.permission) || principal?.isPlatformAdmin,
+    (item) =>
+      (!item.permission || hasPermission(item.permission) || principal?.isPlatformAdmin) &&
+      (!item.roleKeys ||
+        principal?.isPlatformAdmin ||
+        principal?.memberships.some(
+          (membership) =>
+            Boolean(membership.roleKey) && item.roleKeys?.includes(membership.roleKey as string),
+        )),
   );
 
   return (

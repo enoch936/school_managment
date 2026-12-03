@@ -31,6 +31,28 @@ describe('LocalStorageService', () => {
     );
   });
 
+  it('accepts and detects permitted voice message formats', async () => {
+    const ownerId = `test-${randomUUID()}`;
+    owners.push(ownerId);
+    const webm = Buffer.concat([
+      Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+      Buffer.from('voice-message-test'),
+    ]);
+
+    const result = await service.upload(webm, 'voice-note.webm', 'audio/webm', {
+      folder: 'private',
+      allowedMimeTypes: ['audio/webm'],
+      maxSizeBytes: 1024,
+      isSensitive: true,
+      ownerId,
+    });
+
+    expect(result.key).toMatch(new RegExp(`^private/${ownerId}/[a-f0-9-]+\\.webm$`));
+    await expect(service.read(result.key)).resolves.toMatchObject({
+      mimeType: 'audio/webm',
+    });
+  });
+
   it('creates the sensitive owner directory before writing the upload', async () => {
     const ownerId = `test-${randomUUID()}`;
     owners.push(ownerId);

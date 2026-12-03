@@ -206,6 +206,20 @@ export class SchoolsService {
             },
             description: 'Academic performance pass thresholds and grade change locking controls',
           },
+          {
+            schoolId: school.id,
+            category: 'COMMUNICATION',
+            key: 'communication.policy',
+            name: 'Student-Teacher Communication Policy',
+            value: {
+              voiceMessages: false,
+              fileSharing: true,
+              broaderContact: false,
+              groupDiscussions: true,
+            },
+            description:
+              'Controls private messaging attachments, voice notes, teacher contact scope, and group discussions',
+          },
         ],
       });
 

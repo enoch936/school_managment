@@ -50,7 +50,18 @@ export class LocalStorageService implements StorageService {
             : mimeType === 'image/webp'
               ? buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
                 buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-              : false;
+              : mimeType === 'audio/webm'
+                ? signature([0x1a, 0x45, 0xdf, 0xa3])
+                : mimeType === 'audio/ogg'
+                  ? buffer.subarray(0, 4).toString('ascii') === 'OggS'
+                  : mimeType === 'audio/mpeg'
+                    ? buffer.subarray(0, 3).toString('ascii') === 'ID3' ||
+                      signature([0xff, 0xfb]) ||
+                      signature([0xff, 0xf3]) ||
+                      signature([0xff, 0xf2])
+                    : mimeType === 'audio/mp4'
+                      ? buffer.subarray(4, 8).toString('ascii') === 'ftyp'
+                      : false;
     if (!valid) {
       throw new DomainException(
         'INVALID_FILE_SIGNATURE',
@@ -182,6 +193,18 @@ export class LocalStorageService implements StorageService {
     ) {
       return 'image/webp';
     }
+    if (buffer.subarray(0, 4).toString('hex') === '1a45dfa3') return 'audio/webm';
+    if (buffer.subarray(0, 4).toString('ascii') === 'OggS') return 'audio/ogg';
+    if (
+      buffer.subarray(0, 3).toString('ascii') === 'ID3' ||
+      (buffer[0] === 0xff &&
+        buffer[1] !== undefined &&
+        (buffer[1] & 0xe0) === 0xe0 &&
+        (buffer[1] & 0x06) !== 0)
+    ) {
+      return 'audio/mpeg';
+    }
+    if (buffer.subarray(4, 8).toString('ascii') === 'ftyp') return 'audio/mp4';
     throw new ForbiddenException('Unsupported stored file type');
   }
 

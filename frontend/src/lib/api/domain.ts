@@ -1083,3 +1083,248 @@ export interface HealthRecord {
     studentNumber: string;
   };
 }
+
+export type CommunicationConversationType = 'DIRECT' | 'SUBJECT_GROUP' | 'DISCUSSION_SESSION';
+export type CommunicationParticipantRole = 'STUDENT' | 'TEACHER';
+export type CommunicationMessageCategory =
+  | 'GENERAL'
+  | 'LESSON'
+  | 'ASSIGNMENT'
+  | 'RESULT'
+  | 'ASSISTANCE'
+  | 'FEEDBACK'
+  | 'ANNOUNCEMENT'
+  | 'SYSTEM';
+export type CommunicationDeliveryState = 'SENT' | 'DELIVERED' | 'READ' | 'RECEIVED';
+export type CommunicationReportReason =
+  | 'HARASSMENT'
+  | 'ABUSE'
+  | 'THREAT'
+  | 'INAPPROPRIATE_CONTENT'
+  | 'SPAM'
+  | 'OTHER';
+export type CommunicationReportStatus = 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'DISMISSED';
+export type CommunicationConsultationStatus =
+  | 'REQUESTED'
+  | 'APPROVED'
+  | 'DECLINED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+export type CommunicationDiscussionStatus = 'SCHEDULED' | 'LIVE' | 'ENDED' | 'CANCELLED';
+
+export interface CommunicationPolicy {
+  voiceMessages: boolean;
+  fileSharing: boolean;
+  broaderContact: boolean;
+  groupDiscussions: boolean;
+}
+
+export interface CommunicationSubject {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface CommunicationTeacherContact {
+  id: string;
+  userId: string;
+  name: string;
+  subjects: CommunicationSubject[];
+}
+
+export interface CommunicationParticipant {
+  id: string;
+  name: string;
+  role: CommunicationParticipantRole;
+}
+
+export interface CommunicationAttachment {
+  key: string;
+  name: string;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  url: string | null;
+  isVoice: boolean;
+}
+
+export interface CommunicationMessageView {
+  id: string;
+  body: string;
+  category: CommunicationMessageCategory;
+  categoryLabel: string;
+  attachments: CommunicationAttachment[];
+  isPinned: boolean;
+  pinnedAt: string | null;
+  createdAt: string;
+  sender: { id: string; name: string; isMine: boolean };
+  deliveryState: CommunicationDeliveryState;
+  deliveredAt: string | null;
+  readAt: string | null;
+}
+
+export interface CommunicationSessionSummary {
+  id: string;
+  status: CommunicationDiscussionStatus;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface CommunicationConversationSummary {
+  id: string;
+  type: CommunicationConversationType;
+  title: string | null;
+  subject: CommunicationSubject | null;
+  teacherName: string | null;
+  participants: CommunicationParticipant[];
+  lastMessage: {
+    id: string;
+    body: string;
+    category: CommunicationMessageCategory;
+    senderName: string;
+    createdAt: string;
+  } | null;
+  unreadCount: number;
+  pinnedCount: number;
+  isLocked: boolean;
+  session: CommunicationSessionSummary | null;
+  lastMessageAt: string | null;
+  createdAt: string;
+}
+
+export interface CommunicationConversationDetail extends CommunicationConversationSummary {
+  participation: {
+    role: CommunicationParticipantRole | null;
+    lastReadAt: string | null;
+    isMuted: boolean;
+  };
+  messages: CommunicationMessageView[];
+  pinnedMessages: CommunicationMessageView[];
+  messagesMeta: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+export interface CommunicationOfficeHour {
+  id: string;
+  dayOfWeek: number;
+  dayLabel: string;
+  startTime: string;
+  endTime: string;
+  mode: string;
+  location: string | null;
+  notes: string | null;
+  isActive: boolean;
+  subject: CommunicationSubject | null;
+  teacherName: string | null;
+}
+
+export interface CommunicationConsultation {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  mode: string;
+  location: string | null;
+  topic: string;
+  status: CommunicationConsultationStatus;
+  statusLabel: string;
+  responseNote: string | null;
+  createdAt: string;
+  subject: string | null;
+  teacherName: string | null;
+}
+
+export interface CommunicationSession {
+  id: string;
+  title: string;
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  status: CommunicationDiscussionStatus;
+  classId: string;
+  sectionId: string | null;
+  subject: CommunicationSubject | null;
+  conversation: { id: string; title: string | null; isLocked: boolean } | null;
+}
+
+export interface StudentCommunicationOverview {
+  student: {
+    id: string;
+    name: string;
+    className: string | null;
+    sectionName: string | null;
+  };
+  policy: CommunicationPolicy;
+  unreadNotifications: number;
+  teachers: CommunicationTeacherContact[];
+  conversations: CommunicationConversationSummary[];
+  officeHours: CommunicationOfficeHour[];
+  consultations: CommunicationConsultation[];
+}
+
+export interface TeacherCommunicationOverview {
+  teacher: { id: string; userId: string; name: string };
+  policy: CommunicationPolicy;
+  unreadNotifications: number;
+  assignments: Array<{
+    subject: CommunicationSubject;
+    class: { id: string; name: string };
+    section: { id: string; name: string } | null;
+  }>;
+  conversations: CommunicationConversationSummary[];
+  officeHours: CommunicationOfficeHour[];
+  sessions: CommunicationSession[];
+  consultations: CommunicationConsultation[];
+}
+
+export interface CommunicationReportView {
+  id: string;
+  schoolId: string;
+  schoolName: string | null;
+  conversationId: string;
+  messageId: string | null;
+  reason: string;
+  details: string | null;
+  status: CommunicationReportStatus;
+  statusLabel: string;
+  assignedToId: string | null;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reporter: { id: string; name: string };
+  reportedUser: { id: string; name: string } | null;
+  conversation: {
+    id: string;
+    type: CommunicationConversationType;
+    title: string | null;
+    subject: string | null;
+    teacherName: string | null;
+  } | null;
+  reportedMessage: {
+    id: string;
+    body: string;
+    category: CommunicationMessageCategory;
+    categoryLabel: string;
+    createdAt: string;
+    attachments: CommunicationAttachment[];
+  } | null;
+}
+
+export interface CommunicationUploadResult {
+  key: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  isVoice: boolean;
+  url: string | null;
+}
+
+export interface CommunicationPaginated<T> {
+  data: T[];
+  meta: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
+  };
+}

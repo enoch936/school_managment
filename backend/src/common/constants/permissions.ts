@@ -116,6 +116,7 @@ export const PERMISSIONS = {
   HEALTH_MANAGE: 'health:manage',
   COUNSELING_REQUEST: 'counseling:request',
   SAFETY_REPORT: 'safety:report',
+  SAFEGUARDING_REVIEW: 'safeguarding:review',
 
   // Reporting / audit / ops
   REPORT_READ: 'report:read',

@@ -284,6 +284,62 @@ enum NotificationChannel {
   PUSH
 }
 
+enum CommunicationConversationType {
+  DIRECT
+  SUBJECT_GROUP
+  DISCUSSION_SESSION
+}
+
+enum CommunicationParticipantRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum CommunicationMessageCategory {
+  GENERAL
+  LESSON
+  ASSIGNMENT
+  RESULT
+  ASSISTANCE
+  FEEDBACK
+  ANNOUNCEMENT
+  SYSTEM
+}
+
+enum CommunicationReportReason {
+  ABUSE
+  HARASSMENT
+  THREAT
+  SPAM
+  INAPPROPRIATE_CONTENT
+  CONFIDENTIALITY
+  SAFETY
+  OTHER
+}
+
+enum CommunicationReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum CommunicationConsultationStatus {
+  REQUESTED
+  APPROVED
+  DECLINED
+  COMPLETED
+  CANCELLED
+}
+
+enum CommunicationDiscussionStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+}
+
 enum DocumentType {
   STUDENT_PHOTO
   TRANSCRIPT
@@ -442,6 +498,12 @@ model School {
   studentAppeals    StudentAppeal[]
   assessmentWeights AssessmentWeight[]
   transcriptAuthorizations TranscriptAuthorization[]
+  communicationConversations CommunicationConversation[]
+  communicationReports CommunicationReport[]
+  communicationBlocks CommunicationBlock[]
+  communicationOfficeHours CommunicationOfficeHour[]
+  communicationConsultations CommunicationConsultation[]
+  communicationDiscussions CommunicationDiscussionSession[]
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -583,6 +645,9 @@ model User {
   calendarItems   StudentCalendarItem[]
   sentMessages    Message[]        @relation("SentMessages")
   receivedMessages Message[]       @relation("ReceivedMessages")
+  communicationParticipants CommunicationParticipant[]
+  communicationMessages CommunicationMessage[]
+  communicationReceipts CommunicationMessageReceipt[]
   teacher         Teacher?
   staff           Staff?
   guardian        Guardian?
@@ -888,6 +953,10 @@ model Subject {
   assignments Assignment[]
   exams       Exam[]
   assessmentWeights AssessmentWeight[]
+  communicationConversations CommunicationConversation[]
+  communicationOfficeHours CommunicationOfficeHour[]
+  communicationConsultations CommunicationConsultation[]
+  communicationDiscussions CommunicationDiscussionSession[]
 
   @@unique([schoolId, code])
   @@index([schoolId])
@@ -1054,6 +1123,10 @@ model Teacher {
   assignments TeacherAssignment[]
   timetableEntries TimetableEntry[]
   substituteTimetableEntries TimetableEntry[] @relation("TimetableSubstituteTeacher")
+  communicationConversations CommunicationConversation[]
+  communicationOfficeHours CommunicationOfficeHour[]
+  communicationConsultations CommunicationConsultation[]
+  communicationDiscussions CommunicationDiscussionSession[]
 
   @@unique([schoolId, employeeCode])
   @@index([schoolId, status])
@@ -1846,6 +1919,213 @@ model Message {
   @@index([recipientId, readAt])
   @@index([senderId])
   @@index([organizationId, recipientId])
+}
+
+model CommunicationConversation {
+  id             String                         @id @default(uuid())
+  schoolId       String
+  organizationId String
+  type           CommunicationConversationType  @default(DIRECT)
+  title          String?
+  subjectId      String?
+  teacherId      String?
+  studentId      String?
+  classId        String?
+  sectionId      String?
+  directKey      String?                        @unique
+  createdById    String
+  isLocked       Boolean                        @default(false)
+  lastMessageAt  DateTime                       @default(now()) @db.Timestamptz(6)
+  createdAt      DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                       @updatedAt @db.Timestamptz(6)
+  deletedAt      DateTime?                      @db.Timestamptz(6)
+
+  school           School                          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subject          Subject?                        @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacher          Teacher?                        @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  participants     CommunicationParticipant[]
+  messages         CommunicationMessage[]
+  reports          CommunicationReport[]
+  consultations    CommunicationConsultation[]
+  discussionSession CommunicationDiscussionSession?
+
+  @@index([schoolId, lastMessageAt])
+  @@index([schoolId, type])
+  @@index([subjectId])
+  @@index([teacherId])
+  @@index([studentId])
+  @@index([classId])
+}
+
+model CommunicationParticipant {
+  id                String                        @id @default(uuid())
+  conversationId    String
+  userId            String
+  role              CommunicationParticipantRole  @default(STUDENT)
+  joinedAt          DateTime                      @default(now()) @db.Timestamptz(6)
+  lastReadAt        DateTime?                     @db.Timestamptz(6)
+  lastReadMessageId String?
+  isMuted           Boolean                       @default(false)
+
+  conversation CommunicationConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model CommunicationMessage {
+  id             String                       @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String                       @default("")
+  category       CommunicationMessageCategory @default(GENERAL)
+  attachments    Json                         @default("[]")
+  isPinned       Boolean                      @default(false)
+  pinnedAt       DateTime?                    @db.Timestamptz(6)
+  pinnedById     String?
+  createdAt      DateTime                     @default(now()) @db.Timestamptz(6)
+  deletedAt      DateTime?                    @db.Timestamptz(6)
+
+  conversation CommunicationConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  receipts     CommunicationMessageReceipt[]
+  reports      CommunicationReport[]
+
+  @@index([conversationId, createdAt])
+  @@index([conversationId, isPinned])
+  @@index([senderId])
+}
+
+model CommunicationMessageReceipt {
+  id          String    @id @default(uuid())
+  messageId   String
+  userId      String
+  deliveredAt DateTime? @db.Timestamptz(6)
+  readAt      DateTime? @db.Timestamptz(6)
+
+  message CommunicationMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, readAt])
+}
+
+model CommunicationReport {
+  id             String                    @id @default(uuid())
+  schoolId       String
+  conversationId String
+  messageId      String?
+  reportedById   String
+  reportedUserId String?
+  reason         CommunicationReportReason
+  details        String?
+  status         CommunicationReportStatus @default(OPEN)
+  assignedToId   String?
+  resolutionNote String?
+  resolvedAt     DateTime?                 @db.Timestamptz(6)
+  createdAt      DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @db.Timestamptz(6)
+
+  school       School                   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  conversation CommunicationConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      CommunicationMessage?    @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, status])
+  @@index([reportedById])
+  @@index([reportedUserId])
+}
+
+model CommunicationBlock {
+  id            String   @id @default(uuid())
+  schoolId      String
+  blockerId     String
+  blockedUserId String
+  reason        String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, blockerId, blockedUserId])
+  @@index([schoolId, blockedUserId])
+}
+
+model CommunicationOfficeHour {
+  id          String   @id @default(uuid())
+  schoolId    String
+  teacherId   String
+  subjectId   String?
+  dayOfWeek   Int
+  startTime   String
+  endTime     String
+  mode        String   @default("IN_PERSON")
+  location    String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, teacherId, dayOfWeek])
+}
+
+model CommunicationConsultation {
+  id              String                         @id @default(uuid())
+  schoolId        String
+  studentId       String
+  teacherId       String
+  subjectId       String?
+  requestedById   String
+  scheduledAt     DateTime                       @db.Timestamptz(6)
+  durationMinutes Int                            @default(30)
+  mode            String                         @default("IN_PERSON")
+  location        String?
+  topic           String
+  status          CommunicationConsultationStatus @default(REQUESTED)
+  responseNote    String?
+  conversationId  String?
+  createdAt       DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime                       @updatedAt @db.Timestamptz(6)
+
+  school       School                    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher      Teacher                   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject      Subject?                  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  conversation CommunicationConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, teacherId, status])
+  @@index([studentId, status])
+  @@index([scheduledAt])
+}
+
+model CommunicationDiscussionSession {
+  id             String                         @id @default(uuid())
+  schoolId       String
+  teacherId      String
+  subjectId      String
+  classId        String
+  sectionId      String?
+  conversationId String                         @unique
+  title          String
+  description    String?
+  startsAt       DateTime                       @db.Timestamptz(6)
+  endsAt         DateTime                       @db.Timestamptz(6)
+  status         CommunicationDiscussionStatus  @default(SCHEDULED)
+  createdAt      DateTime                       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                       @updatedAt @db.Timestamptz(6)
+
+  school       School                    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher      Teacher                   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject      Subject                   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  conversation CommunicationConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, startsAt])
+  @@index([classId, startsAt])
+  @@index([teacherId, status])
 }
 
 model StudentServiceRequest {
